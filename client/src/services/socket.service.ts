@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import { SOCKET_URL } from "../config";
 
 import type {
     ServerToClientEvents,
@@ -8,7 +9,7 @@ import type {
 export const socket: Socket<
     ServerToClientEvents,
     ClientToServerEvents
-> = io(import.meta.env.VITE_SOCKET_URL, {
+> = io(SOCKET_URL, {
     autoConnect: false
 });
 export function connectSocket(): void {

@@ -1,6 +1,5 @@
+import { API_URL } from "../config";
 import { apiRequest } from "./api.service";
-
-const API_URL = import.meta.env.VITE_API_URL;
 
 export function getFlagUrl(code: string): string {
     return `${API_URL}/flags/${encodeURIComponent(code.toLowerCase())}`;

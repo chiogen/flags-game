@@ -1,4 +1,6 @@
+import type { Player } from "./lobby";
 
+export type GamePhase = "round" | "reveal" | "finished";
 
 export interface PublicRound {
     id: string;

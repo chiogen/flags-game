@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3000/api";
+import { API_URL } from "../config";
 
 export class ApiError extends Error {
     public readonly status: number;
