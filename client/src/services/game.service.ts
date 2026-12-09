@@ -1,0 +1,78 @@
+import { socket } from "./socket.service";
+
+import type { Lobby } from "../models/lobby";
+
+import type {
+    PublicGame,
+    GuessResult
+} from "../models/game";
+
+import type {
+    SocketResponse
+} from "../models/socket.events.js";
+
+function unwrapResponse<T>(
+    response: SocketResponse<T>
+): T {
+    if (!response.success) {
+        throw new Error(response.error);
+    }
+
+    return response.data;
+}
+
+export async function subscribeToLobby(
+    lobbyId: string,
+    playerId: string
+): Promise<Lobby> {
+    if (!socket.connected) {
+        socket.connect();
+    }
+
+    const response = await socket
+        .timeout(5000)
+        .emitWithAck(
+            "lobby:subscribe",
+            lobbyId,
+            playerId
+        );
+
+    return unwrapResponse(response);
+}
+
+export async function startGame(): Promise<PublicGame> {
+    const response = await socket
+        .timeout(5000)
+        .emitWithAck("game:start");
+
+    return unwrapResponse(response);
+}
+
+export async function submitGuess(
+    roundId: string,
+    guess: string
+): Promise<GuessResult> {
+    const response = await socket
+        .timeout(5000)
+        .emitWithAck("game:guess", roundId, guess);
+
+    return unwrapResponse(response);
+}
+
+export async function getGameState(): Promise<PublicGame> {
+    const response = await socket
+        .timeout(5000)
+        .emitWithAck("game:state");
+
+    return unwrapResponse(response);
+}
+
+export function onGameUpdated(
+    callback: (game: PublicGame) => void
+): () => void {
+    socket.on("game:updated", callback);
+
+    return () => {
+        socket.off("game:updated", callback);
+    };
+}

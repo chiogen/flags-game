@@ -6,8 +6,11 @@ export function getFlagUrl(code: string): string {
     return `${API_URL}/flags/${encodeURIComponent(code.toLowerCase())}`;
 }
 
-export function getRoundFlagUrl(lobbyId: string, roundId: string): string {
-    return `${API_URL}/lobbies/${encodeURIComponent(lobbyId)}/flag` + `?round=${encodeURIComponent(roundId)}`;
+export function getRoundFlagUrl(
+    lobbyId: string,
+    roundId: string
+): string {
+    return `${API_URL}/lobbies/${encodeURIComponent(lobbyId)}` + `/rounds/${encodeURIComponent(roundId)}/flag`;
 }
 
 export function getAvailableFlags(): Promise<string[]> {
