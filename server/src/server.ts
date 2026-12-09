@@ -5,6 +5,7 @@ import cors from "cors";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { lobbyRouter } from "./routes/lobby.router.js";
+import { flagRouter } from "./routes/flag.router.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const frontendUrl = process.env.FRONTEND_URL
@@ -19,6 +20,7 @@ app.use(cors({
 
 app.use(express.json());
 app.use("/api/lobbies", lobbyRouter);
+app.use("/api/flags", flagRouter);
 
 const io = new Server(server, {
     cors: {

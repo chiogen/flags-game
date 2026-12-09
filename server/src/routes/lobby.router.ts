@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { lobbyService } from "../services/lobby.service.js";
+import { lobbyService } from "../services/lobby.service.js";import { flagService } from "../services/flag.service.js";
 
 export const lobbyRouter = Router();
 
@@ -91,4 +91,29 @@ lobbyRouter.post("/:id/leave", (req, res) => {
     }
 
     res.sendStatus(204);
+});
+
+
+// Get flag
+lobbyRouter.get("/:id/flag", (req, res) => {
+    const lobby = lobbyService.get(req.params.id);
+
+    if (!lobby || !lobby.currentCountryCode) {
+        res.status(404).json({
+            error: "No active round"
+        });
+        return;
+    }
+
+    const path = flagService.getFlagPath(
+        lobby.currentCountryCode
+    );
+
+    if (!path) {
+        res.sendStatus(404);
+        return;
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(path);
 });

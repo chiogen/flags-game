@@ -20,4 +20,5 @@ export interface Lobby {
     status: LobbyStatus;
     settings: LobbySettings;
     createdAt: number;
+    currentCountryCode?: string;
 }
