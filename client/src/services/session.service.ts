@@ -1,22 +1,32 @@
-
-let userName: string | undefined;
-const listeners = new Set<(userName: string | undefined) => void>();
-
-export function setUserName(value: string) {
-    userName = userName;
-    listeners.forEach((callback) => {
-        callback(value);
-    });
+export interface PlayerSession {
+    lobbyId: string;
+    playerId: string;
 }
 
-export function watchUserName(callback: (userName: string | undefined) => void) {
-    listeners.add(callback);
-    callback(userName);
-    return () => {
-        listeners.delete(callback);
-    };
+const SESSION_KEY = "flag-game-session";
+
+export function saveSession(session: PlayerSession): void {
+    sessionStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify(session)
+    );
 }
 
-export function getUserName() {
-    return userName;
+export function getSession(): PlayerSession | null {
+    const value = sessionStorage.getItem(SESSION_KEY);
+
+    if (!value) {
+        return null;
+    }
+
+    try {
+        return JSON.parse(value) as PlayerSession;
+    } catch {
+        clearSession();
+        return null;
+    }
+}
+
+export function clearSession(): void {
+    sessionStorage.removeItem(SESSION_KEY);
 }

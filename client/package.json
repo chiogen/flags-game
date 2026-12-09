@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@vaadin/vaadin-core": "^25.3.8",
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "typescript": "~7.0.2",

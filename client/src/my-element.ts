@@ -1,8 +1,9 @@
-import { LitElement, css, html } from 'lit'
-import { customElement, property } from 'lit/decorators.js'
-import { watchUserName } from './services/session.service';
-import "@vaadin/vaadin-core"
-import "@vaadin/vaadin-lumo-styles/all-imports"
+import type { TextField } from "@vaadin/text-field";
+import "@vaadin/vaadin-core";
+import "@vaadin/vaadin-lumo-styles/all-imports";
+import { LitElement, css, html } from 'lit';
+import { customElement, property } from 'lit/decorators.js';
+import { setUserName, watchUserName } from './services/name.service.js';
 
 /**
  * An example element.
@@ -42,17 +43,30 @@ export class MyElement extends LitElement {
 
   renderView() {
     if (!this.userName) {
-        return html`
-          <vaadin-text-field placeholder="Name" @submit=${this.submitUserName}></vaadin-text-field>
+      return html`
+          <vaadin-text-field id=userNameField placeholder="Name" @keypress=${this.onUserNameFieldKeyPress}></vaadin-text-field>
+          <div class="hint"> * press enter to submit </div>
         `;
     }
   }
 
-  submitUserName(e: CustomEvent) {
-    e.preventDefault();
-    e.stopPropagation();
+  private onUserNameFieldKeyPress(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      this.submitUserName();
+    }
+  }
+  submitUserName() {
+    const userNameField = this.shadowRoot?.querySelector<TextField>("#userNameField");
+    if (!userNameField)
+      return;
 
-    
+    const userName = userNameField.value;
+    if (!userName)
+      return;
+
+    setUserName(userName);
   }
 
   static styles = css`
