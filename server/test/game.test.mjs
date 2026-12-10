@@ -43,6 +43,24 @@ function inspectOptions(lobbyId, round) {
     };
 }
 
+test("France's round excludes matching tricolors and duplicate distractors", t => {
+    mockClock(t);
+    const host = createLobby(t);
+    host.lobby.settings.rounds = 1;
+    const countries = new Map(countryService.getAll().map(country => [country.code, country]));
+    const candidates = ["fr", "gf", "gp", "bl", "mf", "pm", "re", "wf", "yt", "nl", "bq", "ca", "jp"]
+        .map(code => countries.get(code));
+    t.mock.method(countryService, "getRandomCountries", amount => candidates.slice(0, amount));
+
+    const round = gameService.start(host.lobby.id, host.playerId).currentRound;
+    assert.equal(round.countryName, "France");
+    const codes = round.optionIds.map(id => basename(
+        gameService.getRoundFlagPath(host.lobby.id, round.id, id),
+        ".svg"
+    ));
+    assert.deepEqual(codes.sort(), ["ca", "fr", "jp", "nl"]);
+});
+
 test("only the host starts and each player scores once before advancing", t => {
     const clock = mockClock(t);
     const host = createLobby(t);

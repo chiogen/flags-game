@@ -112,9 +112,7 @@ class GameService extends EventEmitter<{
         }
 
         const country = game.countries[game.currentRoundIndex];
-        const options = countryService.getRandomCountries(4)
-            .filter(candidate => candidate.code !== country.code)
-            .slice(0, 3)
+        const options = countryService.getDistractors(country, 3)
             .map(candidate => ({ id: randomUUID(), countryCode: candidate.code }));
         const correctOptionId = randomUUID();
         options.splice(randomInt(options.length + 1), 0, { id: correctOptionId, countryCode: country.code });
