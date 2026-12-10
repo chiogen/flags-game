@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: flags-game-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: "off"
+    buildCommand: cd server && npm ci --include=dev && npx tsc
+    startCommand: node server/dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.1"
+      - key: FRONTEND_URL
+        value: https://chiogen.github.io
