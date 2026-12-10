@@ -51,8 +51,13 @@ export const gameRoundStyles = css`
     .time, strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .time { color: #5eead4; font-weight: 700; }
     progress { width: 100%; height: 0.65rem; margin-top: 0.65rem; accent-color: #5eead4; }
-    .prompt { margin-top: 1.25rem; font-size: 1.15rem; }
-    .prompt strong { color: #e5edf8; }
+    .country-name {
+        margin-top: 1.25rem;
+        color: #e5edf8;
+        font-size: 2.3rem;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
     .reveal { color: #5eead4; }
 
     .flag-grid {

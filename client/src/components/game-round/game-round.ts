@@ -146,7 +146,7 @@ export class GameRound extends LitElement {
                     ></progress>
                 ` : nothing}
 
-                <p class="prompt">Which flag belongs to <strong>${round.countryName}</strong>?</p>
+                <h2 class="country-name">${round.countryName}</h2>
                 ${!revealing ? html`
                     <p role="status">${round.answeredPlayerIds.length} of ${game.players.length} players have picked.</p>
                 ` : nothing}
