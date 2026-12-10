@@ -23,6 +23,8 @@ export class GameRound extends LitElement {
         playerId: { attribute: false },
         connection: { attribute: false },
         leaving: { attribute: false },
+        starting: { attribute: false },
+        isHost: { attribute: false },
         error: { attribute: false },
         pendingGuess: { attribute: false },
         feedback: { attribute: false },
@@ -33,6 +35,8 @@ export class GameRound extends LitElement {
     declare playerId: string;
     declare connection: LobbyConnection;
     declare leaving: boolean;
+    declare starting: boolean;
+    declare isHost: boolean;
     declare error: string | null;
     declare pendingGuess: string | null;
     declare feedback: GuessFeedback | null;
@@ -46,6 +50,8 @@ export class GameRound extends LitElement {
         this.playerId = "";
         this.connection = "connecting";
         this.leaving = false;
+        this.starting = false;
+        this.isHost = false;
         this.error = null;
         this.pendingGuess = null;
         this.feedback = null;
@@ -220,12 +226,22 @@ export class GameRound extends LitElement {
                             : nothing}
                         ${this.error ? html`<p role="alert" class="error">${this.error}</p>` : nothing}
                         <div class="actions">
+                            ${finished && this.isHost ? html`
+                                <button
+                                    class="primary"
+                                    type="button"
+                                    ?disabled=${this.connection !== "ready" || this.leaving || this.starting}
+                                    @click=${() =>
+                                        this.dispatchEvent(new CustomEvent("lobby-start", { bubbles: true, composed: true }))
+                                    }
+                                >${this.starting ? "Restarting…" : "Restart game"}</button>
+                            ` : nothing}
                             ${this.connection === "retry" ? html`
                                 <button type="button" ?disabled=${this.leaving} @click=${() =>
                                     this.dispatchEvent(new CustomEvent("lobby-retry", { bubbles: true, composed: true }))
                                 }>Retry connection</button>
                             ` : nothing}
-                            <button type="button" ?disabled=${this.leaving} @click=${() =>
+                            <button type="button" ?disabled=${this.leaving || this.starting} @click=${() =>
                                 this.dispatchEvent(new CustomEvent("lobby-leave", { bubbles: true, composed: true }))
                             }>${this.leaving ? "Leaving…" : "Leave lobby"}</button>
                         </div>

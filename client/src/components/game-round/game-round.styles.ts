@@ -81,6 +81,7 @@ export const gameRoundStyles = css`
     }
 
     .flag-choice { min-width: 0; padding: 0.5rem; background: #0e1725; }
+    .primary { color: #123331; background: #5eead4; border-color: #5eead4; }
     .flag-choice span { display: block; margin-top: 0.35rem; font-size: 0.875rem; }
     .flag-choice[data-picked] { border-color: #94a3b8; }
     .flag-choice[data-correct] { border-color: #5eead4; color: #5eead4; }

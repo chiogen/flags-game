@@ -52,12 +52,8 @@ class GameService extends EventEmitter<{
             throw new Error("Only the host can start the game");
         }
 
-        if (lobby.status !== "waiting") {
-            throw new Error("Lobby is not waiting");
-        }
-
-        if (this.games.has(lobby.id)) {
-            throw new Error("Game already exists");
+        if (lobby.status === "playing") {
+            throw new Error("A game is already in progress");
         }
 
         const { rounds, roundDuration } = lobby.settings;

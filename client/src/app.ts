@@ -188,8 +188,9 @@ export class GameApp extends LitElement {
 
     private async onStart(): Promise<void> {
         const session = this.session;
+        const status = this.lobby?.status;
         if (!session || this.action || this.connection !== "ready" || !socket.connected ||
-            this.lobby?.status !== "waiting" || this.lobby.hostId !== session.playerId) {
+            (status !== "waiting" && status !== "finished") || this.lobby?.hostId !== session.playerId) {
             return;
         }
 
@@ -198,7 +199,7 @@ export class GameApp extends LitElement {
         try {
             await startGame();
         } catch (error) {
-            if (this.session === session && this.lobby?.status === "waiting") {
+            if (this.session === session && this.lobby?.status === status) {
                 this.error = error instanceof Error ? error.message : "Could not start the game.";
             }
         } finally {
@@ -296,10 +297,13 @@ export class GameApp extends LitElement {
                     .playerId=${this.session.playerId}
                     .connection=${this.connection}
                     .leaving=${this.action === "leave"}
+                    .starting=${this.action === "start"}
+                    .isHost=${this.lobby?.hostId === this.session.playerId}
                     .error=${this.error}
                     .pendingGuess=${this.pendingGuess}
                     .feedback=${this.guessFeedback}
                     @round-guess=${this.onGuess}
+                    @lobby-start=${this.onStart}
                     @lobby-leave=${this.onLeave}
                     @lobby-retry=${this.retryConnection}
                 ></game-round>

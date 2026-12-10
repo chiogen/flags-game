@@ -102,6 +102,16 @@ test("only the host starts and each player scores once before advancing", t => {
     assert.equal(finished.phase, "finished");
     assert.equal(finished.currentRound, null);
     assert.deepEqual(finished.players.map(player => player.score), [550, 0]);
+
+    assert.throws(() => gameService.start(lobby.id, guest.playerId), /Only the host/);
+    const rematch = gameService.start(lobby.id, host.playerId);
+    assert.equal(rematch.lobbyId, lobby.id);
+    assert.equal(rematch.phase, "round");
+    assert.equal(rematch.currentRound.number, 1);
+    assert.notEqual(rematch.currentRound.id, first.id);
+    assert.deepEqual(rematch.currentRound.answeredPlayerIds, []);
+    assert.deepEqual(rematch.players.map(player => player.score), [0, 0]);
+    assert.throws(() => gameService.start(lobby.id, host.playerId), /already in progress/);
 });
 
 test("leaving revokes credentials, transfers the host, and resolves a waiting round", t => {
