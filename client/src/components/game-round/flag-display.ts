@@ -1,9 +1,10 @@
-import { LitElement, html, css } from "lit";
+import { LitElement, html, css, nothing } from "lit";
 import { getFlagUrl } from "../../services/flag.service.js";
 
 export class FlagDisplay extends LitElement {
     static properties = {
-        code: { type: String }
+        code: { type: String },
+        src: { type: String }
     };
 
     static styles = css`
@@ -22,16 +23,23 @@ export class FlagDisplay extends LitElement {
     `;
 
     declare code: string;
+    declare src: string;
 
     constructor() {
         super();
         this.code = "";
+        this.src = "";
     }
 
     protected render() {
+        const src = this.src || (this.code && getFlagUrl(this.code));
+        if (!src) {
+            return nothing;
+        }
+
         return html`
             <img
-                src=${getFlagUrl(this.code)}
+                src=${src}
                 alt="Country flag"
             />
         `;

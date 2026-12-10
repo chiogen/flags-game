@@ -2,11 +2,13 @@ import { LitElement, css, html, nothing } from "lit";
 
 import "./components/game-menu/game-menu";
 import "./components/game-lobby/game-lobby";
+import "./components/game-round/game-round";
 
 import type { PublicGame } from "./models/game";
+import type { GuessFeedback, GuessIntent } from "./components/game-round/game-round";
 import type { Lobby } from "./models/lobby";
 import { ApiError } from "./services/api.service";
-import { LobbySessionEndedError, startGame, subscribeToLobby } from "./services/game.service";
+import { LobbySessionEndedError, startGame, submitGuess, subscribeToLobby } from "./services/game.service";
 import { leaveLobby } from "./services/lobby.service";
 import { clearSession, getSession, type PlayerSession } from "./services/session.service";
 import { connectSocket, disconnectSocket, socket } from "./services/socket.service";
@@ -36,7 +38,9 @@ export class GameApp extends LitElement {
         game: { state: true },
         connection: { state: true },
         action: { state: true },
-        error: { state: true }
+        error: { state: true },
+        pendingGuess: { state: true },
+        guessFeedback: { state: true }
     };
 
     declare private session: PlayerSession | null;
@@ -45,6 +49,8 @@ export class GameApp extends LitElement {
     declare private connection: LobbyConnection;
     declare private action: "start" | "leave" | null;
     declare private error: string | null;
+    declare private pendingGuess: string | null;
+    declare private guessFeedback: GuessFeedback | null;
 
     private subscriptionAttempt = 0;
 
@@ -56,6 +62,8 @@ export class GameApp extends LitElement {
         this.connection = "connecting";
         this.action = null;
         this.error = null;
+        this.pendingGuess = null;
+        this.guessFeedback = null;
     }
 
     connectedCallback(): void {
@@ -85,6 +93,8 @@ export class GameApp extends LitElement {
         this.action = null;
         this.lobby = null;
         this.game = null;
+        this.pendingGuess = null;
+        this.guessFeedback = null;
         this.session = null;
         disconnectSocket();
     }
@@ -129,6 +139,10 @@ export class GameApp extends LitElement {
 
     private onGameUpdated = (game: PublicGame): void => {
         if (this.session?.lobbyId === game.lobbyId) {
+            if (this.game?.currentRound?.id !== game.currentRound?.id) {
+                this.pendingGuess = null;
+                this.guessFeedback = null;
+            }
             this.game = game;
         }
     };
@@ -221,11 +235,45 @@ export class GameApp extends LitElement {
         }
     }
 
+    private async onGuess(event: CustomEvent<GuessIntent>): Promise<void> {
+        const { roundId, guess } = event.detail;
+        const session = this.session;
+        const round = this.game?.currentRound;
+        if (!session || this.connection !== "ready" || !socket.connected || this.action ||
+            this.game?.phase !== "round" || round?.id !== roundId ||
+            round.answeredPlayerIds.includes(session.playerId) || this.pendingGuess === roundId) {
+            return;
+        }
+
+        this.pendingGuess = roundId;
+        this.guessFeedback = null;
+        try {
+            const result = await submitGuess(roundId, guess);
+            if (this.session === session && this.game?.currentRound?.id === roundId) {
+                this.guessFeedback = { roundId, result };
+            }
+        } catch (error) {
+            if (this.session === session && this.game?.currentRound?.id === roundId &&
+                !this.game.currentRound.answeredPlayerIds.includes(session.playerId)) {
+                this.guessFeedback = {
+                    roundId,
+                    error: error instanceof Error ? error.message : "Could not submit your guess."
+                };
+            }
+        } finally {
+            if (this.session === session && this.pendingGuess === roundId) {
+                this.pendingGuess = null;
+            }
+        }
+    }
+
     private returnToMenu(message: string | null): void {
         this.subscriptionAttempt++;
         this.session = null;
         this.lobby = null;
         this.game = null;
+        this.pendingGuess = null;
+        this.guessFeedback = null;
         this.action = null;
         this.error = message;
         this.connection = "connecting";
@@ -241,12 +289,26 @@ export class GameApp extends LitElement {
             `;
         }
 
-        const status = this.lobby?.status;
-        const heading = this.game?.phase === "finished" || status === "finished"
-            ? "Game finished"
-            : this.game || status === "playing"
-                ? "Game in progress"
-                : "Waiting room";
+        if (this.game) {
+            return html`
+                <game-round
+                    .game=${this.game}
+                    .playerId=${this.session.playerId}
+                    .connection=${this.connection}
+                    .leaving=${this.action === "leave"}
+                    .error=${this.error}
+                    .pendingGuess=${this.pendingGuess}
+                    .feedback=${this.guessFeedback}
+                    @round-guess=${this.onGuess}
+                    @lobby-leave=${this.onLeave}
+                    @lobby-retry=${this.retryConnection}
+                ></game-round>
+            `;
+        }
+
+        const heading = this.lobby?.status === "playing" || this.lobby?.status === "finished"
+            ? "Loading game…"
+            : "Waiting room";
 
         return html`
             <game-lobby
