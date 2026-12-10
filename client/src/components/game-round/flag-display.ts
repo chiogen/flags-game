@@ -41,6 +41,7 @@ export class FlagDisplay extends LitElement {
             <img
                 src=${src}
                 alt="Country flag"
+                draggable="false"
             />
         `;
     }
