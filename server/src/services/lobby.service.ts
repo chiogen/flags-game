@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import type { Lobby, LobbyJoinResponse, Player } from "../models/lobby.js";
+import type { Lobby, LobbyJoinResponse, LobbyStatus, Player } from "../models/lobby.js";
 
 const LOBBY_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const LOBBY_CODE_PATTERN = new RegExp(`^[${LOBBY_CODE_CHARACTERS}]{6}$`, "i");
@@ -19,7 +19,9 @@ interface LobbyEntry {
 }
 
 class LobbyService extends EventEmitter<{
+    updated: [lobby: Lobby, reason: "join" | "leave" | "status"];
     playerLeft: [lobbyId: string, playerId: string];
+    deleted: [lobbyId: string];
 }> {
     private readonly lobbies = new Map<string, LobbyEntry>();
 
@@ -85,6 +87,11 @@ class LobbyService extends EventEmitter<{
         return this.lobbies.get(id.toUpperCase())?.playerIdsByToken.get(sessionToken);
     }
 
+    public setStatus(lobby: Lobby, status: LobbyStatus): void {
+        lobby.status = status;
+        this.emit("updated", lobby, "status");
+    }
+
     public join(id: string, name: string): LobbyJoinResponse {
         const entry = this.lobbies.get(id.toUpperCase());
 
@@ -106,7 +113,9 @@ class LobbyService extends EventEmitter<{
 
         lobby.players.push(player);
 
-        return this.issueSession(entry, player.id);
+        const result = this.issueSession(entry, player.id);
+        this.emit("updated", lobby, "join");
+        return result;
     }
 
     public leave(id: string, sessionToken: string): boolean {
@@ -136,6 +145,11 @@ class LobbyService extends EventEmitter<{
         }
 
         this.emit("playerLeft", lobby.id, playerId);
+        if (lobby.players.length === 0) {
+            this.emit("deleted", lobby.id);
+        } else {
+            this.emit("updated", lobby, "leave");
+        }
 
         return true;
     }
@@ -150,6 +164,7 @@ class LobbyService extends EventEmitter<{
         for (const player of lobby.players) {
             this.emit("playerLeft", lobby.id, player.id);
         }
+        this.emit("deleted", lobby.id);
 
         return true;
     }

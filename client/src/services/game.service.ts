@@ -11,10 +11,15 @@ import type {
     SocketResponse
 } from "../models/socket.events.js";
 
+export class LobbySessionEndedError extends Error {}
+
 function unwrapResponse<T>(
     response: SocketResponse<T>
 ): T {
     if (!response.success) {
+        if (response.code === "session-ended") {
+            throw new LobbySessionEndedError(response.error);
+        }
         throw new Error(response.error);
     }
 

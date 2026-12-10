@@ -3,9 +3,11 @@ import { EventEmitter } from "node:events";
 
 import type {
     Game,
+    GameRound,
     GuessResult,
     PublicGame
 } from "../models/game.js";
+import type { Lobby } from "../models/lobby.js";
 
 import { countryService } from "./country.service.js";
 import { flagService } from "./flag.service.js";
@@ -24,6 +26,16 @@ class GameService extends EventEmitter<{
         string,
         ReturnType<typeof setTimeout>
     >();
+
+    constructor() {
+        super();
+        lobbyService.on("deleted", lobbyId => this.dispose(lobbyId));
+        lobbyService.on("updated", (lobby, reason) => {
+            if (reason === "leave" && this.games.has(lobby.id)) {
+                this.updateAfterAnswersChanged(lobby);
+            }
+        });
+    }
 
     public start(
         lobbyId: string,
@@ -73,9 +85,8 @@ class GameService extends EventEmitter<{
             player.score = 0;
         }
 
-        lobby.status = "playing";
-
         this.games.set(lobby.id, game);
+        lobbyService.setStatus(lobby, "playing");
         this.startNextRound(lobby.id);
 
         return this.getPublicState(lobby.id)!;
@@ -206,22 +217,30 @@ class GameService extends EventEmitter<{
             points
         });
 
-        const everyoneAnswered = lobby.players.every(
-            player => round.answers.some(
-                answer => answer.playerId === player.id
-            )
-        );
-
-        if (everyoneAnswered) {
-            this.endRound(lobby.id, round.id);
-        } else {
-            this.broadcast(lobby.id);
-        }
+        this.updateAfterAnswersChanged(lobby);
 
         return {
             correct: true,
             points
         };
+    }
+
+    private updateAfterAnswersChanged(lobby: Lobby): void {
+        const game = this.games.get(lobby.id);
+        const round = game?.currentRound;
+        if (game?.phase === "round" && round && this.everyoneAnswered(lobby, round)) {
+            this.endRound(lobby.id, round.id);
+        } else {
+            this.broadcast(lobby.id);
+        }
+    }
+
+    private everyoneAnswered(lobby: Lobby, round: GameRound): boolean {
+        return lobby.players.every(
+            player => round.answers.some(
+                answer => answer.playerId === player.id
+            )
+        );
     }
 
     private calculatePoints(
@@ -286,7 +305,7 @@ class GameService extends EventEmitter<{
         game.currentRound = null;
         game.nextRoundAt = null;
 
-        lobby.status = "finished";
+        lobbyService.setStatus(lobby, "finished");
 
         this.broadcast(lobbyId);
     }
@@ -323,9 +342,9 @@ class GameService extends EventEmitter<{
                     number: game.currentRoundIndex + 1,
                     startedAt: round.startedAt,
                     endsAt: round.endsAt,
-                    answeredPlayerIds: round.answers.map(
-                        answer => answer.playerId
-                    )
+                    answeredPlayerIds: round.answers
+                        .filter(answer => lobby.players.some(player => player.id === answer.playerId))
+                        .map(answer => answer.playerId)
                 }
                 : null,
 

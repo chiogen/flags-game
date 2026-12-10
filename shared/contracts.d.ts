@@ -65,7 +65,7 @@ export interface GuessResult {
 
 export type SocketResponse<T> =
     | { success: true; data: T }
-    | { success: false; error: string };
+    | { success: false; error: string; code?: "session-ended" };
 
 export type Acknowledge<T> = (
     response: SocketResponse<T>
@@ -95,5 +95,6 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
     "lobby:updated": (lobby: Lobby) => void;
+    "lobby:session-ended": (lobbyId: string) => void;
     "game:updated": (game: PublicGame) => void;
 }

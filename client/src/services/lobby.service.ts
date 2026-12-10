@@ -46,6 +46,7 @@ export function leaveLobby(
         `${BASE_PATH}/${encodeURIComponent(lobbyId)}/leave`,
         {
             method: "POST",
+            signal: AbortSignal.timeout(5000),
             body: JSON.stringify(body)
         }
     );

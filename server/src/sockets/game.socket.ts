@@ -24,6 +24,10 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function registerGameSockets(io: GameServer): void {
+    lobbyService.on("updated", lobby => {
+        io.to(lobby.id).emit("lobby:updated", lobby);
+    });
+
     lobbyService.on("playerLeft", (lobbyId, playerId) => {
         const room = io.sockets.adapter.rooms.get(lobbyId);
         for (const socketId of room ?? []) {
@@ -31,6 +35,7 @@ export function registerGameSockets(io: GameServer): void {
             if (socket?.data.lobbyId === lobbyId && socket.data.playerId === playerId) {
                 socket.data = {};
                 void socket.leave(lobbyId);
+                socket.emit("lobby:session-ended", lobbyId);
             }
         }
     });
@@ -75,15 +80,10 @@ export function registerGameSockets(io: GameServer): void {
                 }
 
                 const lobby = lobbyService.get(lobbyId);
-
-                if (!lobby) {
-                    throw new Error("Lobby not found");
-                }
-
-                const playerId = lobbyService.getSessionPlayerId(lobby.id, sessionToken);
-
-                if (!playerId) {
-                    throw new Error("Invalid lobby session");
+                const playerId = lobbyService.getSessionPlayerId(lobbyId, sessionToken);
+                if (!lobby || !playerId) {
+                    ack({ success: false, error: "Your lobby session has ended", code: "session-ended" });
+                    return;
                 }
 
                 const previousLobbyId = socket.data.lobbyId;
@@ -94,7 +94,8 @@ export function registerGameSockets(io: GameServer): void {
 
                 if (!socket.connected || lobbyService.getSessionPlayerId(lobby.id, sessionToken) !== playerId) {
                     await socket.leave(lobby.id);
-                    throw new Error("Lobby session expired");
+                    ack({ success: false, error: "Your lobby session has ended", code: "session-ended" });
+                    return;
                 }
 
                 socket.data = { lobbyId: lobby.id, playerId };
@@ -103,23 +104,21 @@ export function registerGameSockets(io: GameServer): void {
                 if (!socket.connected || lobbyService.getSessionPlayerId(lobby.id, sessionToken) !== playerId) {
                     socket.data = {};
                     await socket.leave(lobby.id);
-                    throw new Error("Lobby session expired");
+                    ack({ success: false, error: "Your lobby session has ended", code: "session-ended" });
+                    return;
+                }
+
+                socket.emit("lobby:updated", lobby);
+                const game = gameService.getPublicState(lobby.id);
+
+                if (game) {
+                    socket.emit("game:updated", game);
                 }
 
                 ack({
                     success: true,
                     data: lobby
                 });
-
-                io.to(lobby.id).emit("lobby:updated", lobby);
-
-                const game = gameService.getPublicState(
-                    lobby.id
-                );
-
-                if (game) {
-                    socket.emit("game:updated", game);
-                }
             } catch (error) {
                 ack({
                     success: false,
