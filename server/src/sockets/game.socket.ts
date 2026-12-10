@@ -9,6 +9,7 @@ import type {
 
 import { isLobbyId, isSessionToken, lobbyService } from "../services/lobby.service.js";
 import { gameService } from "../services/game.service.js";
+import { RateLimit } from "../services/rate-limit.service.js";
 
 export type GameServer = Server<
     ClientToServerEvents,
@@ -24,6 +25,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function registerGameSockets(io: GameServer): void {
+    const guessLimit = new RateLimit(12, 10_000);
     lobbyService.on("updated", lobby => {
         io.to(lobby.id).emit("lobby:updated", lobby);
     });
@@ -161,6 +163,9 @@ export function registerGameSockets(io: GameServer): void {
 
             try {
                 const { lobbyId, playerId } = requireMembership();
+                if (guessLimit.consume(playerId)) {
+                    throw new Error("Too many flag selections. Try again shortly.");
+                }
                 if (
                     typeof roundId !== "string" ||
                     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(roundId)

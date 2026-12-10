@@ -2,6 +2,9 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import type { Lobby, LobbyJoinResponse, LobbyStatus, Player } from "../models/lobby.js";
 
+const WAITING_LOBBY_TIMEOUT = 60 * 60 * 1000;
+const FINISHED_LOBBY_TIMEOUT = 30 * 60 * 1000;
+
 const LOBBY_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const LOBBY_CODE_PATTERN = new RegExp(`^[${LOBBY_CODE_CHARACTERS}]{6}$`, "i");
 
@@ -16,6 +19,7 @@ export function isSessionToken(value: unknown): value is string {
 interface LobbyEntry {
     lobby: Lobby;
     playerIdsByToken: Map<string, string>;
+    expiresAt: number | null;
 }
 
 class LobbyService extends EventEmitter<{
@@ -69,7 +73,11 @@ class LobbyService extends EventEmitter<{
             createdAt: Date.now()
         };
 
-        const entry: LobbyEntry = { lobby, playerIdsByToken: new Map() };
+        const entry: LobbyEntry = {
+            lobby,
+            playerIdsByToken: new Map(),
+            expiresAt: lobby.createdAt + WAITING_LOBBY_TIMEOUT
+        };
         this.lobbies.set(lobby.id, entry);
 
         return this.issueSession(entry, host.id);
@@ -88,7 +96,14 @@ class LobbyService extends EventEmitter<{
     }
 
     public setStatus(lobby: Lobby, status: LobbyStatus): void {
+        const entry = this.lobbies.get(lobby.id);
+        if (!entry || entry.lobby !== lobby) {
+            return;
+        }
+
         lobby.status = status;
+        entry.expiresAt = status === "playing" ? null : Date.now() +
+            (status === "finished" ? FINISHED_LOBBY_TIMEOUT : WAITING_LOBBY_TIMEOUT);
         this.emit("updated", lobby, "status");
     }
 
@@ -112,6 +127,7 @@ class LobbyService extends EventEmitter<{
         const player = this.createPlayer(name);
 
         lobby.players.push(player);
+        entry.expiresAt = Date.now() + WAITING_LOBBY_TIMEOUT;
 
         const result = this.issueSession(entry, player.id);
         this.emit("updated", lobby, "join");
@@ -144,6 +160,10 @@ class LobbyService extends EventEmitter<{
             lobby.hostId = lobby.players[0].id;
         }
 
+        if (lobby.players.length > 0 && lobby.status === "waiting") {
+            entry.expiresAt = Date.now() + WAITING_LOBBY_TIMEOUT;
+        }
+
         this.emit("playerLeft", lobby.id, playerId);
         if (lobby.players.length === 0) {
             this.emit("deleted", lobby.id);
@@ -152,6 +172,14 @@ class LobbyService extends EventEmitter<{
         }
 
         return true;
+    }
+
+    public expireIdle(now = Date.now()): void {
+        for (const [id, entry] of this.lobbies) {
+            if (entry.expiresAt !== null && entry.expiresAt <= now) {
+                this.delete(id);
+            }
+        }
     }
 
     public delete(id: string): boolean {
