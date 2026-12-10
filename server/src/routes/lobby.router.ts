@@ -106,10 +106,10 @@ lobbyRouter.post("/:id/leave", (req, res) => {
 
 
 // Get flag
-lobbyRouter.get("/:id/rounds/:roundId/flag", (req, res) => {
-    const { id, roundId } = req.params;
+lobbyRouter.get("/:id/rounds/:roundId/flags/:optionId", (req, res) => {
+    const { id, roundId, optionId } = req.params;
 
-    const path = gameService.getRoundFlagPath(id, roundId);
+    const path = gameService.getRoundFlagPath(id, roundId, optionId);
 
     if (!path) {
         res.status(404).json({

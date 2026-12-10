@@ -40,6 +40,9 @@ export interface PublicRound {
     startedAt: number;
     endsAt: number;
     answeredPlayerIds: string[];
+    countryName: string;
+    optionIds: string[];
+    correctOptionId: string | null;
 }
 
 export interface PublicGame {
@@ -49,11 +52,6 @@ export interface PublicGame {
 
     currentRound: PublicRound | null;
     players: Player[];
-
-    revealedCountry: {
-        code: string;
-        name: string;
-    } | null;
 
     nextRoundAt: number | null;
 }
@@ -84,7 +82,7 @@ export interface ClientToServerEvents {
 
     "game:guess": (
         roundId: string,
-        guess: string,
+        optionId: string,
         ack: Acknowledge<GuessResult>
     ) => void;
 

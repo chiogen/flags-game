@@ -17,6 +17,8 @@ export interface RoundAnswer {
 export interface GameRound {
     id: string;
     country: Country;
+    options: { id: string; countryCode: string }[];
+    correctOptionId: string;
     startedAt: number;
     endsAt: number;
     answers: RoundAnswer[];

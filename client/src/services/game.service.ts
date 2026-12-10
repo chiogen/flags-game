@@ -55,11 +55,11 @@ export async function startGame(): Promise<PublicGame> {
 
 export async function submitGuess(
     roundId: string,
-    guess: string
+    optionId: string
 ): Promise<GuessResult> {
     const response = await socket
         .timeout(5000)
-        .emitWithAck("game:guess", roundId, guess);
+        .emitWithAck("game:guess", roundId, optionId);
 
     return unwrapResponse(response);
 }

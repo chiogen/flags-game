@@ -236,7 +236,7 @@ export class GameApp extends LitElement {
     }
 
     private async onGuess(event: CustomEvent<GuessIntent>): Promise<void> {
-        const { roundId, guess } = event.detail;
+        const { roundId, optionId } = event.detail;
         const session = this.session;
         const round = this.game?.currentRound;
         if (!session || this.connection !== "ready" || !socket.connected || this.action ||
@@ -248,9 +248,9 @@ export class GameApp extends LitElement {
         this.pendingGuess = roundId;
         this.guessFeedback = null;
         try {
-            const result = await submitGuess(roundId, guess);
+            const result = await submitGuess(roundId, optionId);
             if (this.session === session && this.game?.currentRound?.id === roundId) {
-                this.guessFeedback = { roundId, result };
+                this.guessFeedback = { roundId, optionId, result };
             }
         } catch (error) {
             if (this.session === session && this.game?.currentRound?.id === roundId &&

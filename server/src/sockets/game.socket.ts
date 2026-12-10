@@ -154,7 +154,7 @@ export function registerGameSockets(io: GameServer): void {
 
         socket.on("game:guess", (
             roundId,
-            guess,
+            optionId,
             ack
         ) => {
             if (typeof ack !== "function") return;
@@ -172,7 +172,7 @@ export function registerGameSockets(io: GameServer): void {
                     lobbyId,
                     playerId,
                     roundId,
-                    guess
+                    optionId
                 );
 
                 ack({

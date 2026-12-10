@@ -9,21 +9,6 @@ const require = createRequire(import.meta.url);
 
 const countryFile = require.resolve("flag-icons/country.json");
 
-const aliases: Record<string, string[]> = {
-    de: ["Deutschland"],
-    gb: ["UK", "Great Britain", "Britain"],
-    us: ["USA", "United States", "America"],
-    cz: ["Czech Republic", "Czechia"],
-    kr: ["South Korea"],
-    kp: ["North Korea"],
-    nl: ["Netherlands", "Holland"],
-    tr: ["Turkey", "Türkiye"],
-    ci: ["Ivory Coast"],
-    va: ["Vatican City"],
-    ae: ["UAE"],
-    vn: ["Vietnam", "Viet Nam"]
-};
-
 class CountryService {
     private readonly countries: Country[];
 
@@ -32,15 +17,9 @@ class CountryService {
             readFileSync(countryFile, "utf8")
         ) as Country[];
 
-        this.countries = data
-            .filter(country =>
-                country.iso &&
-                flagService.getFlagPath(country.code)
-            )
-            .map(country => ({
-                ...country,
-                aliases: aliases[country.code] ?? []
-            }));
+        this.countries = data.filter(country =>
+            country.iso && flagService.getFlagPath(country.code)
+        );
     }
 
     public getAll(): Country[] {
@@ -68,29 +47,6 @@ class CountryService {
         return pool.slice(0, amount);
     }
 
-    public isCorrectGuess(
-        country: Country,
-        guess: string
-    ): boolean {
-        const normalizedGuess = this.normalize(guess);
-
-        const acceptedNames = [
-            country.name,
-            ...(country.aliases ?? [])
-        ];
-
-        return acceptedNames.some(
-            name => this.normalize(name) === normalizedGuess
-        );
-    }
-
-    private normalize(value: string): string {
-        return value
-            .normalize("NFD")
-            .replace(/\p{M}/gu, "")
-            .toLowerCase()
-            .replace(/[^\p{L}\p{N}]/gu, "");
-    }
 }
 
 export const countryService = new CountryService();

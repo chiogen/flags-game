@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 import type {
@@ -110,6 +110,13 @@ class GameService extends EventEmitter<{
             return;
         }
 
+        const country = game.countries[game.currentRoundIndex];
+        const options = countryService.getRandomCountries(4)
+            .filter(candidate => candidate.code !== country.code)
+            .slice(0, 3)
+            .map(candidate => ({ id: randomUUID(), countryCode: candidate.code }));
+        const correctOptionId = randomUUID();
+        options.splice(randomInt(options.length + 1), 0, { id: correctOptionId, countryCode: country.code });
         const now = Date.now();
 
         game.phase = "round";
@@ -117,7 +124,9 @@ class GameService extends EventEmitter<{
 
         game.currentRound = {
             id: randomUUID(),
-            country: game.countries[game.currentRoundIndex],
+            country,
+            options,
+            correctOptionId,
             startedAt: now,
             endsAt: now + lobby.settings.roundDuration * 1000,
             answers: []
@@ -138,7 +147,7 @@ class GameService extends EventEmitter<{
         lobbyId: string,
         playerId: string,
         roundId: string,
-        guess: string
+        optionId: string
     ): GuessResult {
         const lobby = lobbyService.get(lobbyId);
 
@@ -180,34 +189,15 @@ class GameService extends EventEmitter<{
         if (round.answers.some(
             answer => answer.playerId === playerId
         )) {
-            throw new Error("Already answered correctly");
+            throw new Error("You already picked a flag for this round");
         }
 
-        if (
-            typeof guess !== "string" ||
-            !guess.trim() ||
-            guess.length > 100
-        ) {
-            throw new Error("Invalid guess");
+        if (typeof optionId !== "string" || !round.options.some(option => option.id === optionId)) {
+            throw new Error("Invalid flag choice");
         }
 
-        const correct = countryService.isCorrectGuess(
-            round.country,
-            guess
-        );
-
-        if (!correct) {
-            return {
-                correct: false,
-                points: 0
-            };
-        }
-
-        const points = this.calculatePoints(
-            round.startedAt,
-            round.endsAt,
-            now
-        );
+        const correct = optionId === round.correctOptionId;
+        const points = correct ? this.calculatePoints(round.startedAt, round.endsAt, now) : 0;
 
         player.score += points;
 
@@ -220,7 +210,7 @@ class GameService extends EventEmitter<{
         this.updateAfterAnswersChanged(lobby);
 
         return {
-            correct: true,
+            correct,
             points
         };
     }
@@ -342,19 +332,14 @@ class GameService extends EventEmitter<{
                     number: game.currentRoundIndex + 1,
                     startedAt: round.startedAt,
                     endsAt: round.endsAt,
+                    countryName: round.country.name,
+                    optionIds: round.options.map(option => option.id),
+                    correctOptionId: game.phase === "reveal" ? round.correctOptionId : null,
                     answeredPlayerIds: round.answers
                         .filter(answer => lobby.players.some(player => player.id === answer.playerId))
                         .map(answer => answer.playerId)
                 }
                 : null,
-
-            revealedCountry:
-                game.phase === "reveal" && round
-                    ? {
-                        code: round.country.code,
-                        name: round.country.name
-                    }
-                    : null,
 
             nextRoundAt: game.nextRoundAt
         };
@@ -362,7 +347,8 @@ class GameService extends EventEmitter<{
 
     public getRoundFlagPath(
         lobbyId: string,
-        roundId: string
+        roundId: string,
+        optionId: string
     ): string | undefined {
         const lobby = lobbyService.get(lobbyId);
         const game = lobby && this.games.get(lobby.id);
@@ -375,9 +361,8 @@ class GameService extends EventEmitter<{
             return undefined;
         }
 
-        return flagService.getFlagPath(
-            game.currentRound.country.code
-        );
+        const option = game.currentRound.options.find(option => option.id === optionId);
+        return option && flagService.getFlagPath(option.countryCode);
     }
 
     private broadcast(lobbyId: string): void {

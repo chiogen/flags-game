@@ -4,5 +4,4 @@ export interface Country {
     capital: string;
     continent: string;
     iso: boolean;
-    aliases?: string[];
 }

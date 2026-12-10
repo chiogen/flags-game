@@ -8,11 +8,11 @@ import { gameRoundStyles } from "./game-round.styles";
 
 export interface GuessIntent {
     roundId: string;
-    guess: string;
+    optionId: string;
 }
 
 export type GuessFeedback = { roundId: string } & (
-    { result: GuessResult } | { error: string }
+    { optionId: string; result: GuessResult } | { error: string }
 );
 
 export class GameRound extends LitElement {
@@ -26,7 +26,6 @@ export class GameRound extends LitElement {
         error: { attribute: false },
         pendingGuess: { attribute: false },
         feedback: { attribute: false },
-        guess: { state: true },
         now: { state: true }
     };
 
@@ -37,7 +36,6 @@ export class GameRound extends LitElement {
     declare error: string | null;
     declare pendingGuess: string | null;
     declare feedback: GuessFeedback | null;
-    declare private guess: string;
     declare private now: number;
 
     private clock: number | undefined;
@@ -51,7 +49,6 @@ export class GameRound extends LitElement {
         this.error = null;
         this.pendingGuess = null;
         this.feedback = null;
-        this.guess = "";
         this.now = Date.now();
     }
 
@@ -68,9 +65,6 @@ export class GameRound extends LitElement {
 
     protected willUpdate(changed: PropertyValues<this>): void {
         if (changed.has("game")) {
-            if (changed.get("game")?.currentRound?.id !== this.game?.currentRound?.id) {
-                this.guess = "";
-            }
             this.now = Date.now();
         }
     }
@@ -100,41 +94,31 @@ export class GameRound extends LitElement {
             !round.answeredPlayerIds.includes(this.playerId);
     }
 
-    private onGuessInput(event: Event): void {
-        this.guess = (event.target as HTMLInputElement).value;
-    }
-
-    private onGuess(event: SubmitEvent): void {
-        event.preventDefault();
-
+    private pickFlag(optionId: string): void {
         const round = this.game?.currentRound;
-        const guess = this.guess.trim();
-        if (!round || !guess || !this.canGuess(round, Date.now()) || this.pendingGuess === round.id) {
+        if (!round || !this.canGuess(round, Date.now()) || this.pendingGuess === round.id) {
             return;
         }
 
         this.dispatchEvent(new CustomEvent<GuessIntent>("round-guess", {
-            detail: { roundId: round.id, guess }, bubbles: true, composed: true
+            detail: { roundId: round.id, optionId }, bubbles: true, composed: true
         }));
-        this.guess = "";
     }
 
     private renderFeedback(round: PublicRound) {
         const feedback = this.feedback?.roundId === round.id ? this.feedback : null;
-        if (feedback && "result" in feedback && feedback.result.correct) {
-            return html`<p class="correct">Correct! +${feedback.result.points} points.</p>`;
+        if (feedback && "result" in feedback) {
+            return feedback.result.correct
+                ? html`<p class="correct">Correct! +${feedback.result.points} points.</p>`
+                : html`<p class="error">Incorrect. No points this round.</p>`;
         }
 
         if (round.answeredPlayerIds.includes(this.playerId)) {
-            return html`<p class="correct">Correct! Your guess is recorded.</p>`;
+            return html`<p>Your choice is locked in.</p>`;
         }
 
         if (feedback && "error" in feedback) {
             return html`<p class="error">${feedback.error}</p>`;
-        }
-
-        if (feedback && this.game?.phase === "round" && this.now < round.endsAt) {
-            return html`<p class="error">Incorrect. Try again.</p>`;
         }
 
         return nothing;
@@ -162,38 +146,37 @@ export class GameRound extends LitElement {
                     ></progress>
                 ` : nothing}
 
+                <p class="prompt">Which flag belongs to <strong>${round.countryName}</strong>?</p>
                 ${keyed(round.id, html`
-                    <flag-display .src=${getRoundFlagUrl(game.lobbyId, round.id)}></flag-display>
+                    <div class="flag-grid" role="group" aria-label="Flag choices">
+                        ${round.optionIds.map((optionId, index) => {
+                            const correct = revealing && round.correctOptionId === optionId;
+                            const picked = this.feedback?.roundId === round.id &&
+                                "optionId" in this.feedback && this.feedback.optionId === optionId;
+                            return html`
+                                <button
+                                    type="button"
+                                    class="flag-choice"
+                                    aria-label="Flag ${index + 1}${correct ? ", correct answer" : ""}${picked ? ", your choice" : ""}"
+                                    ?disabled=${!canGuess || pending}
+                                    ?data-correct=${correct}
+                                    ?data-picked=${picked}
+                                    @click=${() => this.pickFlag(optionId)}
+                                >
+                                    <flag-display .src=${getRoundFlagUrl(game.lobbyId, round.id, optionId)}></flag-display>
+                                    <span>${correct ? "Correct flag" : picked ? "Your choice" : `Flag ${index + 1}`}</span>
+                                </button>
+                            `;
+                        })}
+                    </div>
                 `)}
 
                 ${revealing ? html`
-                    <div class="reveal">
-                        <p>The flag was</p>
-                        <h2>${game.revealedCountry?.name}</h2>
-                        <p>${round.number === game.totalRounds ? "Final scores" : "Next round"} in ${seconds} s</p>
-                    </div>
-                ` : html`
-                    <form @submit=${this.onGuess}>
-                        <label for="guess">Which country is this?</label>
-                        <div class="guess-row">
-                            <input
-                                id="guess"
-                                type="text"
-                                maxlength="100"
-                                autocomplete="off"
-                                spellcheck="false"
-                                .value=${this.guess}
-                                ?disabled=${!canGuess}
-                                @input=${this.onGuessInput}
-                            />
-                            <button class="primary" type="submit"
-                                ?disabled=${!canGuess || pending || !this.guess.trim()}>
-                                ${pending ? "Sending…" : "Guess"}
-                            </button>
-                        </div>
-                    </form>
-                    ${remaining === 0 ? html`<p role="status">Time’s up.</p>` : nothing}
-                `}
+                    <p class="reveal" role="status">${round.countryName}’s flag is highlighted.
+                        ${round.number === game.totalRounds ? "Final scores" : "Next round"} in ${seconds} s.</p>
+                ` : nothing}
+                ${pending ? html`<p role="status">Submitting your choice…</p>` : nothing}
+                ${!revealing && remaining === 0 ? html`<p role="status">Time’s up.</p>` : nothing}
                 <div role="status">${this.renderFeedback(round)}</div>
             </section>
         `;
@@ -222,7 +205,7 @@ export class GameRound extends LitElement {
                                         ${player.name}
                                         ${player.id === this.playerId ? html`<small> (you)</small>` : nothing}
                                         ${round?.answeredPlayerIds.includes(player.id)
-                                            ? html`<small class="correct"> · Correct</small>`
+                                            ? html`<small> · Picked</small>`
                                             : nothing}
                                     </span>
                                     <strong>${player.score} <small>pts</small></strong>
