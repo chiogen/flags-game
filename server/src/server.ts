@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import cors from "cors";
 import express from "express";
+import type { ErrorRequestHandler } from "express";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { flagRouter } from "./routes/flag.router.js";
@@ -22,11 +23,28 @@ const frontendUrl = process.env.FRONTEND_URL
 const app = express();
 const server = createServer(app);
 
+const handleJsonError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+    if (error instanceof Error && "type" in error) {
+        if (error.type === "entity.parse.failed") {
+            res.status(400).json({ error: "Invalid JSON request body" });
+            return;
+        }
+
+        if (error.type === "entity.too.large") {
+            res.status(413).json({ error: "Request body is too large" });
+            return;
+        }
+    }
+
+    next(error);
+};
+
 app.use(cors({
     origin: frontendUrl
 }));
 
 app.use(express.json());
+app.use(handleJsonError);
 app.use("/api/lobbies", lobbyRouter);
 app.use("/api/flags", flagRouter);
 

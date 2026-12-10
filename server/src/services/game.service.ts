@@ -345,7 +345,8 @@ class GameService extends EventEmitter<{
         lobbyId: string,
         roundId: string
     ): string | undefined {
-        const game = this.games.get(lobbyId.toUpperCase());
+        const lobby = lobbyService.get(lobbyId);
+        const game = lobby && this.games.get(lobby.id);
 
         if (
             !game ||

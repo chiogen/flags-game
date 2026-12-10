@@ -7,7 +7,7 @@ import type {
     SocketData
 } from "./socket.events.js";
 
-import { lobbyService } from "../services/lobby.service.js";
+import { isLobbyId, isSessionToken, lobbyService } from "../services/lobby.service.js";
 import { gameService } from "../services/game.service.js";
 
 export type GameServer = Server<
@@ -24,6 +24,17 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function registerGameSockets(io: GameServer): void {
+    lobbyService.on("playerLeft", (lobbyId, playerId) => {
+        const room = io.sockets.adapter.rooms.get(lobbyId);
+        for (const socketId of room ?? []) {
+            const socket = io.sockets.sockets.get(socketId);
+            if (socket?.data.lobbyId === lobbyId && socket.data.playerId === playerId) {
+                socket.data = {};
+                void socket.leave(lobbyId);
+            }
+        }
+    });
+
     gameService.on("updated", game => {
         io.to(game.lobbyId).emit("game:updated", game);
     });
@@ -31,18 +42,35 @@ export function registerGameSockets(io: GameServer): void {
     io.on("connection", socket => {
         console.log(`Connected: ${socket.id}`);
 
+        let subscribing = false;
+
+        function requireMembership() {
+            const { lobbyId, playerId } = socket.data;
+            if (
+                !lobbyId ||
+                !playerId ||
+                !lobbyService.get(lobbyId)?.players.some(player => player.id === playerId)
+            ) {
+                throw new Error("Not subscribed to a lobby");
+            }
+
+            return { lobbyId, playerId };
+        }
+
         socket.on("lobby:subscribe", async (
             lobbyId,
-            playerId,
+            sessionToken,
             ack
         ) => {
             if (typeof ack !== "function") return;
+            if (subscribing) {
+                ack({ success: false, error: "Lobby subscription already in progress" });
+                return;
+            }
 
+            subscribing = true;
             try {
-                if (
-                    typeof lobbyId !== "string" ||
-                    typeof playerId !== "string"
-                ) {
+                if (!isLobbyId(lobbyId) || !isSessionToken(sessionToken)) {
                     throw new Error("Invalid lobby credentials");
                 }
 
@@ -52,22 +80,31 @@ export function registerGameSockets(io: GameServer): void {
                     throw new Error("Lobby not found");
                 }
 
-                const player = lobby.players.find(
-                    player => player.id === playerId
-                );
+                const playerId = lobbyService.getSessionPlayerId(lobby.id, sessionToken);
 
-                if (!player) {
-                    throw new Error("Player not found");
+                if (!playerId) {
+                    throw new Error("Invalid lobby session");
                 }
 
-                if (socket.data.lobbyId) {
-                    await socket.leave(socket.data.lobbyId);
+                const previousLobbyId = socket.data.lobbyId;
+                socket.data = {};
+                if (previousLobbyId && previousLobbyId !== lobby.id) {
+                    await socket.leave(previousLobbyId);
                 }
 
+                if (!socket.connected || lobbyService.getSessionPlayerId(lobby.id, sessionToken) !== playerId) {
+                    await socket.leave(lobby.id);
+                    throw new Error("Lobby session expired");
+                }
+
+                socket.data = { lobbyId: lobby.id, playerId };
                 await socket.join(lobby.id);
 
-                socket.data.lobbyId = lobby.id;
-                socket.data.playerId = player.id;
+                if (!socket.connected || lobbyService.getSessionPlayerId(lobby.id, sessionToken) !== playerId) {
+                    socket.data = {};
+                    await socket.leave(lobby.id);
+                    throw new Error("Lobby session expired");
+                }
 
                 ack({
                     success: true,
@@ -88,6 +125,8 @@ export function registerGameSockets(io: GameServer): void {
                     success: false,
                     error: getErrorMessage(error)
                 });
+            } finally {
+                subscribing = false;
             }
         });
 
@@ -95,11 +134,7 @@ export function registerGameSockets(io: GameServer): void {
             if (typeof ack !== "function") return;
 
             try {
-                const { lobbyId, playerId } = socket.data;
-
-                if (!lobbyId || !playerId) {
-                    throw new Error("Not subscribed to a lobby");
-                }
+                const { lobbyId, playerId } = requireMembership();
 
                 const game = gameService.start(
                     lobbyId,
@@ -126,10 +161,12 @@ export function registerGameSockets(io: GameServer): void {
             if (typeof ack !== "function") return;
 
             try {
-                const { lobbyId, playerId } = socket.data;
-
-                if (!lobbyId || !playerId) {
-                    throw new Error("Not subscribed to a lobby");
+                const { lobbyId, playerId } = requireMembership();
+                if (
+                    typeof roundId !== "string" ||
+                    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(roundId)
+                ) {
+                    throw new Error("Invalid round ID");
                 }
 
                 const result = gameService.submitGuess(
@@ -154,24 +191,23 @@ export function registerGameSockets(io: GameServer): void {
         socket.on("game:state", ack => {
             if (typeof ack !== "function") return;
 
-            const lobbyId = socket.data.lobbyId;
+            try {
+                const { lobbyId } = requireMembership();
+                const state = gameService.getPublicState(lobbyId);
+                if (!state) {
+                    throw new Error("Game not found");
+                }
 
-            const state = lobbyId
-                ? gameService.getPublicState(lobbyId)
-                : undefined;
-
-            if (!state) {
+                ack({
+                    success: true,
+                    data: state
+                });
+            } catch (error) {
                 ack({
                     success: false,
-                    error: "Game not found"
+                    error: getErrorMessage(error)
                 });
-                return;
             }
-
-            ack({
-                success: true,
-                data: state
-            });
         });
 
         socket.on("disconnect", () => {

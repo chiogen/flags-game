@@ -1,4 +1,5 @@
 import type {
+    LeaveLobbyRequest,
     Lobby,
     LobbyJoinResponse
 } from "../models/lobby";
@@ -38,13 +39,14 @@ export function joinLobby(
 
 export function leaveLobby(
     lobbyId: string,
-    playerId: string
+    sessionToken: string
 ): Promise<void> {
+    const body: LeaveLobbyRequest = { sessionToken };
     return apiRequest<void>(
         `${BASE_PATH}/${encodeURIComponent(lobbyId)}/leave`,
         {
             method: "POST",
-            body: JSON.stringify({ playerId })
+            body: JSON.stringify(body)
         }
     );
 }

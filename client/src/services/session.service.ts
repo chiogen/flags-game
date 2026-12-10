@@ -1,6 +1,7 @@
 export interface PlayerSession {
     lobbyId: string;
     playerId: string;
+    sessionToken: string;
 }
 
 const SESSION_KEY = "flag-game-session";
@@ -20,11 +21,25 @@ export function getSession(): PlayerSession | null {
     }
 
     try {
-        return JSON.parse(value) as PlayerSession;
+        const session: Partial<PlayerSession> | null = JSON.parse(value);
+        if (
+            typeof session?.lobbyId === "string" &&
+            typeof session.playerId === "string" &&
+            typeof session.sessionToken === "string" &&
+            /^[a-f0-9]{64}$/.test(session.sessionToken)
+        ) {
+            return {
+                lobbyId: session.lobbyId,
+                playerId: session.playerId,
+                sessionToken: session.sessionToken
+            };
+        }
     } catch {
-        clearSession();
-        return null;
+        // Clear invalid and pre-token sessions below.
     }
+
+    clearSession();
+    return null;
 }
 
 export function clearSession(): void {

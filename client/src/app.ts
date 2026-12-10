@@ -2,10 +2,7 @@ import { LitElement, css, html } from "lit";
 
 import "./components/game-menu/game-menu";
 
-import type {
-  Lobby,
-  LobbyJoinResponse
-} from "./models/lobby";
+import type { Lobby } from "./models/lobby";
 
 type Screen = "menu" | "lobby" | "game";
 
@@ -36,7 +33,7 @@ export class GameApp extends LitElement {
   }
 
   private onLobbyEntered(
-    event: CustomEvent<LobbyJoinResponse>
+    event: HTMLElementEventMap["lobby-entered"]
   ): void {
     this.lobby = event.detail.lobby;
     this.playerId = event.detail.playerId;

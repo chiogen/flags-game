@@ -23,7 +23,7 @@ function unwrapResponse<T>(
 
 export async function subscribeToLobby(
     lobbyId: string,
-    playerId: string
+    sessionToken: string
 ): Promise<Lobby> {
     if (!socket.connected) {
         socket.connect();
@@ -34,7 +34,7 @@ export async function subscribeToLobby(
         .emitWithAck(
             "lobby:subscribe",
             lobbyId,
-            playerId
+            sessionToken
         );
 
     return unwrapResponse(response);

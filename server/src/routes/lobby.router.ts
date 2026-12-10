@@ -1,26 +1,40 @@
 import { Router } from "express";
-import { lobbyService } from "../services/lobby.service.js";import { flagService } from "../services/flag.service.js";
+import { isLobbyId, isSessionToken, lobbyService } from "../services/lobby.service.js";
 import { gameService } from "../services/game.service.js";
 
 export const lobbyRouter = Router();
 
+function getPlayerName(value: unknown): string | undefined {
+    if (typeof value !== "string") {
+        return undefined;
+    }
+
+    const name = value.trim();
+    return name.length >= 1 && name.length <= 24 ? name : undefined;
+}
+
+lobbyRouter.param("id", (_req, res, next, id: unknown) => {
+    if (!isLobbyId(id)) {
+        res.status(400).json({ error: "Invalid lobby code" });
+        return;
+    }
+
+    next();
+});
+
 // Create lobby
 lobbyRouter.post("/", (req, res) => {
-    const { name } = req.body;
+    const name = getPlayerName(req.body?.name);
 
-    if (typeof name !== "string" || !name.trim()) {
+    if (!name) {
         res.status(400).json({
-            error: "Player name is required"
+            error: "Player name must be 1 to 24 characters"
         });
         return;
     }
 
-    const lobby = lobbyService.create(name.trim());
-
-    res.status(201).json({
-        lobby,
-        playerId: lobby.hostId
-    });
+    const result = lobbyService.create(name);
+    res.set("Cache-Control", "no-store").status(201).json(result);
 });
 
 // Get lobby
@@ -40,11 +54,11 @@ lobbyRouter.get("/:id", (req, res) => {
 // Join lobby
 lobbyRouter.post("/:id/join", (req, res) => {
     const { id } = req.params;
-    const { name } = req.body;
+    const name = getPlayerName(req.body?.name);
 
-    if (typeof name !== "string" || !name.trim()) {
+    if (!name) {
         res.status(400).json({
-            error: "Player name is required"
+            error: "Player name must be 1 to 24 characters"
         });
         return;
     }
@@ -57,12 +71,8 @@ lobbyRouter.post("/:id/join", (req, res) => {
     }
 
     try {
-        const player = lobbyService.join(id, name.trim());
-
-        res.json({
-            lobby: lobbyService.get(id),
-            playerId: player.id
-        });
+        const result = lobbyService.join(id, name);
+        res.set("Cache-Control", "no-store").json(result);
     } catch (error) {
         res.status(409).json({
             error: error instanceof Error
@@ -75,18 +85,18 @@ lobbyRouter.post("/:id/join", (req, res) => {
 // Leave lobby
 lobbyRouter.post("/:id/leave", (req, res) => {
     const { id } = req.params;
-    const { playerId } = req.body;
+    const sessionToken: unknown = req.body?.sessionToken;
 
-    if (typeof playerId !== "string") {
+    if (!isSessionToken(sessionToken)) {
         res.status(400).json({
-            error: "Player ID is required"
+            error: "A valid session token is required"
         });
         return;
     }
 
-    if (!lobbyService.leave(id, playerId)) {
-        res.status(404).json({
-            error: "Lobby or player not found"
+    if (!lobbyService.leave(id, sessionToken)) {
+        res.status(403).json({
+            error: "Invalid lobby session"
         });
         return;
     }

@@ -5,6 +5,8 @@ import { createLobby, joinLobby } from "../../services/lobby.service";
 import { saveSession } from "../../services/session.service";
 import type { LobbyJoinResponse } from "../../models/lobby";
 
+type LobbyEnteredDetail = Omit<LobbyJoinResponse, "sessionToken">;
+
 export class GameMenu extends LitElement {
     static styles = gameMenuStyles;
 
@@ -36,7 +38,7 @@ export class GameMenu extends LitElement {
 
     private get canJoin(): boolean {
         return this.canCreate
-            && /^[A-Z0-9]{6}$/.test(this.lobbyCode);
+            && /^[A-HJ-NP-Z2-9]{6}$/.test(this.lobbyCode);
     }
 
     private onNameInput(event: Event): void {
@@ -91,11 +93,12 @@ export class GameMenu extends LitElement {
         this.error = null;
 
         try {
-            const result = await request();
+            const { lobby, playerId, sessionToken } = await request();
 
             saveSession({
-                lobbyId: result.lobby.id,
-                playerId: result.playerId
+                lobbyId: lobby.id,
+                playerId,
+                sessionToken
             });
 
             localStorage.setItem(
@@ -104,8 +107,8 @@ export class GameMenu extends LitElement {
             );
 
             this.dispatchEvent(
-                new CustomEvent<LobbyJoinResponse>("lobby-entered", {
-                    detail: result,
+                new CustomEvent<LobbyEnteredDetail>("lobby-entered", {
+                    detail: { lobby, playerId },
                     bubbles: true,
                     composed: true
                 })
@@ -190,7 +193,7 @@ export class GameMenu extends LitElement {
                             id="lobby-code"
                             class="lobby-code"
                             type="text"
-                            placeholder="ABC123"
+                            placeholder="ABC234"
                             maxlength="6"
                             autocomplete="off"
                             spellcheck="false"
@@ -236,6 +239,6 @@ declare global {
     }
 
     interface HTMLElementEventMap {
-        "lobby-entered": CustomEvent<LobbyJoinResponse>;
+        "lobby-entered": CustomEvent<LobbyEnteredDetail>;
     }
 }

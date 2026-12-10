@@ -1,18 +1,35 @@
-import { randomInt, randomUUID } from "node:crypto";
-import type { Lobby, Player } from "../models/lobby.js";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import type { Lobby, LobbyJoinResponse, Player } from "../models/lobby.js";
 
-class LobbyService {
-    private readonly lobbies = new Map<string, Lobby>();
+const LOBBY_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const LOBBY_CODE_PATTERN = new RegExp(`^[${LOBBY_CODE_CHARACTERS}]{6}$`, "i");
+
+export function isLobbyId(value: unknown): value is string {
+    return typeof value === "string" && LOBBY_CODE_PATTERN.test(value);
+}
+
+export function isSessionToken(value: unknown): value is string {
+    return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+}
+
+interface LobbyEntry {
+    lobby: Lobby;
+    playerIdsByToken: Map<string, string>;
+}
+
+class LobbyService extends EventEmitter<{
+    playerLeft: [lobbyId: string, playerId: string];
+}> {
+    private readonly lobbies = new Map<string, LobbyEntry>();
 
     private generateLobbyId(): string {
-        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
         let id: string;
 
         do {
             id = Array.from(
                 { length: 6 },
-                () => chars[randomInt(chars.length)]
+                () => LOBBY_CODE_CHARACTERS[randomInt(LOBBY_CODE_CHARACTERS.length)]
             ).join("");
         } while (this.lobbies.has(id));
 
@@ -28,7 +45,13 @@ class LobbyService {
         };
     }
 
-    public create(name: string): Lobby {
+    private issueSession(entry: LobbyEntry, playerId: string): LobbyJoinResponse {
+        const sessionToken = randomBytes(32).toString("hex");
+        entry.playerIdsByToken.set(sessionToken, playerId);
+        return { lobby: entry.lobby, playerId, sessionToken };
+    }
+
+    public create(name: string): LobbyJoinResponse {
         const host = this.createPlayer(name);
 
         const lobby: Lobby = {
@@ -44,25 +67,32 @@ class LobbyService {
             createdAt: Date.now()
         };
 
-        this.lobbies.set(lobby.id, lobby);
+        const entry: LobbyEntry = { lobby, playerIdsByToken: new Map() };
+        this.lobbies.set(lobby.id, entry);
 
-        return lobby;
+        return this.issueSession(entry, host.id);
     }
 
     public get(id: string): Lobby | undefined {
-        return this.lobbies.get(id.toUpperCase());
+        return this.lobbies.get(id.toUpperCase())?.lobby;
     }
 
     public getAll(): Lobby[] {
-        return Array.from(this.lobbies.values());
+        return Array.from(this.lobbies.values(), entry => entry.lobby);
     }
 
-    public join(id: string, name: string): Player {
-        const lobby = this.get(id);
+    public getSessionPlayerId(id: string, sessionToken: string): string | undefined {
+        return this.lobbies.get(id.toUpperCase())?.playerIdsByToken.get(sessionToken);
+    }
 
-        if (!lobby) {
+    public join(id: string, name: string): LobbyJoinResponse {
+        const entry = this.lobbies.get(id.toUpperCase());
+
+        if (!entry) {
             throw new Error("Lobby not found");
         }
+
+        const { lobby } = entry;
 
         if (lobby.status !== "waiting") {
             throw new Error("Game already started");
@@ -76,16 +106,18 @@ class LobbyService {
 
         lobby.players.push(player);
 
-        return player;
+        return this.issueSession(entry, player.id);
     }
 
-    public leave(id: string, playerId: string): boolean {
-        const lobby = this.get(id);
+    public leave(id: string, sessionToken: string): boolean {
+        const entry = this.lobbies.get(id.toUpperCase());
+        const playerId = entry?.playerIdsByToken.get(sessionToken);
 
-        if (!lobby) {
+        if (!entry || !playerId) {
             return false;
         }
 
+        const { lobby } = entry;
         const index = lobby.players.findIndex(
             player => player.id === playerId
         );
@@ -94,6 +126,7 @@ class LobbyService {
             return false;
         }
 
+        entry.playerIdsByToken.delete(sessionToken);
         lobby.players.splice(index, 1);
 
         if (lobby.players.length === 0) {
@@ -102,11 +135,23 @@ class LobbyService {
             lobby.hostId = lobby.players[0].id;
         }
 
+        this.emit("playerLeft", lobby.id, playerId);
+
         return true;
     }
 
     public delete(id: string): boolean {
-        return this.lobbies.delete(id.toUpperCase());
+        const lobby = this.get(id);
+        if (!lobby) {
+            return false;
+        }
+
+        this.lobbies.delete(lobby.id);
+        for (const player of lobby.players) {
+            this.emit("playerLeft", lobby.id, player.id);
+        }
+
+        return true;
     }
 }
 
