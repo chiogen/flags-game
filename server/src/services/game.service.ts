@@ -14,6 +14,7 @@ import { flagService } from "./flag.service.js";
 import { lobbyService } from "./lobby.service.js";
 
 const REVEAL_DURATION = 5000;
+const ALL_PLAYERS_REVEAL_DURATION = 2000;
 const MAX_POINTS = 1000;
 const MIN_POINTS = 100;
 
@@ -219,7 +220,7 @@ class GameService extends EventEmitter<{
         const game = this.games.get(lobby.id);
         const round = game?.currentRound;
         if (game?.phase === "round" && round && this.everyoneAnswered(lobby, round)) {
-            this.endRound(lobby.id, round.id);
+            this.endRound(lobby.id, round.id, ALL_PLAYERS_REVEAL_DURATION);
         } else {
             this.broadcast(lobby.id);
         }
@@ -254,7 +255,8 @@ class GameService extends EventEmitter<{
 
     private endRound(
         lobbyId: string,
-        roundId: string
+        roundId: string,
+        revealDuration = REVEAL_DURATION
     ): void {
         const game = this.games.get(lobbyId);
 
@@ -269,12 +271,12 @@ class GameService extends EventEmitter<{
         this.clearTimer(lobbyId);
 
         game.phase = "reveal";
-        game.nextRoundAt = Date.now() + REVEAL_DURATION;
+        game.nextRoundAt = Date.now() + revealDuration;
 
         this.setTimer(
             lobbyId,
             () => this.startNextRound(lobbyId),
-            REVEAL_DURATION
+            revealDuration
         );
 
         this.broadcast(lobbyId);

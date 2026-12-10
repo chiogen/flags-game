@@ -147,6 +147,9 @@ export class GameRound extends LitElement {
                 ` : nothing}
 
                 <p class="prompt">Which flag belongs to <strong>${round.countryName}</strong>?</p>
+                ${!revealing ? html`
+                    <p role="status">${round.answeredPlayerIds.length} of ${game.players.length} players have picked.</p>
+                ` : nothing}
                 ${keyed(round.id, html`
                     <div class="flag-grid" role="group" aria-label="Flag choices">
                         ${round.optionIds.map((optionId, index) => {
