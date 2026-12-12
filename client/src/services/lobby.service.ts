@@ -1,3 +1,4 @@
+import type { GameMode } from "../models/game";
 import type {
     LeaveLobbyRequest,
     Lobby,
@@ -8,11 +9,12 @@ import { apiRequest } from "./api.service";
 const BASE_PATH = "/lobbies";
 
 export function createLobby(
-    name: string
+    name: string,
+    mode?: GameMode
 ): Promise<LobbyJoinResponse> {
     return apiRequest<LobbyJoinResponse>(BASE_PATH, {
         method: "POST",
-        body: JSON.stringify({ name })
+        body: JSON.stringify({ name, mode })
     });
 }
 

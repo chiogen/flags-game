@@ -51,16 +51,17 @@ export const gameRoundStyles = css`
     .time, strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .time { color: #5eead4; font-weight: 700; }
     progress { width: 100%; height: 0.65rem; margin-top: 0.65rem; accent-color: #5eead4; }
-    .country-name {
+    .prompt {
         margin-top: 1.25rem;
         color: #e5edf8;
         font-size: 2.3rem;
         text-align: center;
         overflow-wrap: anywhere;
     }
+    .prompt flag-display { max-width: 20rem; margin-inline: auto; }
     .reveal { color: #5eead4; }
 
-    .flag-grid {
+    .choices {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: clamp(0.5rem, 2vw, 1rem);
@@ -80,15 +81,15 @@ export const gameRoundStyles = css`
         cursor: pointer;
     }
 
-    .flag-choice { min-width: 0; padding: 0.5rem; border-width: 2px; background: #0e1725; }
+    .choice { overflow-wrap: anywhere; min-width: 0; padding: 0.5rem; border-width: 2px; background: #0e1725; }
     .primary { color: #123331; background: #5eead4; border-color: #5eead4; }
-    .flag-choice span { display: block; margin-top: 0.35rem; font-size: 0.875rem; }
-    .flag-choice[data-picked] { border-color: #94a3b8; }
-    .flag-choice[data-correct] { border-color: #5eead4; color: #5eead4; }
-    .flag-choice:not(:disabled):hover { border-color: #5eead4; background: #29394d; }
+    .choice span { display: block; margin-top: 0.35rem; font-size: 0.875rem; }
+    .choice[data-picked] { border-color: #94a3b8; }
+    .choice[data-correct] { border-color: #5eead4; color: #5eead4; }
+    .choice:not(:disabled):hover { border-color: #5eead4; background: #29394d; }
     button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
     button:disabled { cursor: default; }
-    button:not(.flag-choice):disabled { opacity: 0.6; }
+    button:not(.choice):disabled { opacity: 0.6; }
 
     ol { list-style: none; margin: 0.75rem 0 0; padding: 0; }
     li { padding: 0.65rem 0; border-bottom: 1px solid #334155; }

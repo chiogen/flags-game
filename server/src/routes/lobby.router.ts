@@ -1,3 +1,4 @@
+import { isGameMode } from "../modes/index.js";
 import { Router } from "express";
 import { isLobbyId, isSessionToken, lobbyService } from "../services/lobby.service.js";
 import { gameService } from "../services/game.service.js";
@@ -33,7 +34,13 @@ lobbyRouter.post("/", (req, res) => {
         return;
     }
 
-    const result = lobbyService.create(name);
+    const mode: unknown = req.body?.mode;
+    if (mode !== undefined && !isGameMode(mode)) {
+        res.status(400).json({ error: "Unsupported game mode" });
+        return;
+    }
+
+    const result = lobbyService.create(name, mode);
     res.set("Cache-Control", "no-store").status(201).json(result);
 });
 
@@ -106,10 +113,10 @@ lobbyRouter.post("/:id/leave", (req, res) => {
 
 
 // Get flag
-lobbyRouter.get("/:id/rounds/:roundId/flags/:optionId", (req, res) => {
-    const { id, roundId, optionId } = req.params;
+lobbyRouter.get("/:id/rounds/:roundId/flags/:flagId", (req, res) => {
+    const { id, roundId, flagId } = req.params;
 
-    const path = gameService.getRoundFlagPath(id, roundId, optionId);
+    const path = gameService.getRoundFlagPath(id, roundId, flagId);
 
     if (!path) {
         res.status(404).json({

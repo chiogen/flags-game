@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { LobbyConnection } from "../game-lobby/game-lobby";
-import type { GuessResult, PublicGame, PublicRound } from "../../models/game";
+import type { GuessResult, PublicGame, PublicRound, QuestionContent } from "../../models/game";
 import { getRoundFlagUrl } from "../../services/flag.service";
 import "./flag-display";
 import { gameRoundStyles } from "./game-round.styles";
@@ -100,7 +100,7 @@ export class GameRound extends LitElement {
             !round.answeredPlayerIds.includes(this.playerId);
     }
 
-    private pickFlag(optionId: string): void {
+    private pickOption(optionId: string): void {
         const round = this.game?.currentRound;
         if (!round || !this.canGuess(round, Date.now()) || this.pendingGuess === round.id) {
             return;
@@ -130,6 +130,14 @@ export class GameRound extends LitElement {
         return nothing;
     }
 
+    private renderContent(lobbyId: string, roundId: string, content: QuestionContent) {
+        if (content.kind === "text") {
+            return content.text;
+        }
+
+        return html`<flag-display .src=${getRoundFlagUrl(lobbyId, roundId, content.flagId)}></flag-display>`;
+    }
+
     private renderRound(game: PublicGame, round: PublicRound) {
         const revealing = game.phase === "reveal";
         const deadline = revealing ? game.nextRoundAt : round.endsAt;
@@ -152,28 +160,31 @@ export class GameRound extends LitElement {
                     ></progress>
                 ` : nothing}
 
-                <h2 class="country-name">${round.countryName}</h2>
+                <h2 class="prompt">${this.renderContent(game.lobbyId, round.id, round.prompt)}</h2>
                 ${!revealing ? html`
                     <p role="status">${round.answeredPlayerIds.length} of ${game.players.length} players have picked.</p>
                 ` : nothing}
                 ${keyed(round.id, html`
-                    <div class="flag-grid" role="group" aria-label="Flag choices">
-                        ${round.optionIds.map((optionId, index) => {
+                    <div class="choices" role="group" aria-label="Answer choices">
+                        ${round.options.map(({ id: optionId, content }, index) => {
+                            const label = content.kind === "flag" ? `Flag ${index + 1}` : content.text;
                             const correct = revealing && round.correctOptionId === optionId;
                             const picked = this.feedback?.roundId === round.id &&
                                 "optionId" in this.feedback && this.feedback.optionId === optionId;
                             return html`
                                 <button
                                     type="button"
-                                    class="flag-choice"
-                                    aria-label="Flag ${index + 1}${correct ? ", correct answer" : ""}${picked ? ", your choice" : ""}"
+                                    class="choice"
+                                    aria-label="${label}${correct ? ", correct answer" : ""}${picked ? ", your choice" : ""}"
                                     ?disabled=${!canGuess || pending}
                                     ?data-correct=${correct}
                                     ?data-picked=${picked}
-                                    @click=${() => this.pickFlag(optionId)}
+                                    @click=${() => this.pickOption(optionId)}
                                 >
-                                    <flag-display .src=${getRoundFlagUrl(game.lobbyId, round.id, optionId)}></flag-display>
-                                    <span>${correct ? "Correct flag" : picked ? "Your choice" : `Flag ${index + 1}`}</span>
+                                    ${this.renderContent(game.lobbyId, round.id, content)}
+                                    ${correct || picked || content.kind === "flag"
+                                        ? html`<span>${correct ? "Correct answer" : picked ? "Your choice" : label}</span>`
+                                        : nothing}
                                 </button>
                             `;
                         })}
@@ -181,7 +192,7 @@ export class GameRound extends LitElement {
                 `)}
 
                 ${revealing ? html`
-                    <p class="reveal" role="status">${round.countryName}’s flag is highlighted.
+                    <p class="reveal" role="status">The correct answer is highlighted.
                         ${round.number === game.totalRounds ? "Final scores" : "Next round"} in ${seconds} s.</p>
                 ` : nothing}
                 ${pending ? html`<p role="status">Submitting your choice…</p>` : nothing}

@@ -8,10 +8,10 @@ export function getFlagUrl(code: string): string {
 export function getRoundFlagUrl(
     lobbyId: string,
     roundId: string,
-    optionId: string
+    flagId: string
 ): string {
     return `${API_URL}/lobbies/${encodeURIComponent(lobbyId)}`
-        + `/rounds/${encodeURIComponent(roundId)}/flags/${encodeURIComponent(optionId)}`;
+        + `/rounds/${encodeURIComponent(roundId)}/flags/${encodeURIComponent(flagId)}`;
 }
 
 export function getAvailableFlags(): Promise<string[]> {

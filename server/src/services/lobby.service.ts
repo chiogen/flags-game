@@ -2,6 +2,9 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import type { Lobby, LobbyJoinResponse, LobbyStatus, Player } from "../models/lobby.js";
 
+import type { GameMode } from "../models/game.js";
+import { DEFAULT_MODE } from "../modes/index.js";
+
 const WAITING_LOBBY_TIMEOUT = 60 * 60 * 1000;
 const FINISHED_LOBBY_TIMEOUT = 30 * 60 * 1000;
 
@@ -57,7 +60,7 @@ class LobbyService extends EventEmitter<{
         return { lobby: entry.lobby, playerId, sessionToken };
     }
 
-    public create(name: string): LobbyJoinResponse {
+    public create(name: string, mode: GameMode = DEFAULT_MODE): LobbyJoinResponse {
         const host = this.createPlayer(name);
 
         const lobby: Lobby = {
@@ -66,6 +69,7 @@ class LobbyService extends EventEmitter<{
             players: [host],
             status: "waiting",
             settings: {
+                mode,
                 maxPlayers: 8,
                 rounds: 10,
                 roundDuration: 30

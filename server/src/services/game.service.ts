@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 import type {
@@ -9,7 +9,7 @@ import type {
 } from "../models/game.js";
 import type { Lobby } from "../models/lobby.js";
 
-import { countryService } from "./country.service.js";
+import { questionGenerators } from "../modes/index.js";
 import { flagService } from "./flag.service.js";
 import { lobbyService } from "./lobby.service.js";
 
@@ -56,7 +56,7 @@ class GameService extends EventEmitter<{
             throw new Error("A game is already in progress");
         }
 
-        const { rounds, roundDuration } = lobby.settings;
+        const { mode, rounds, roundDuration } = lobby.settings;
 
         if (
             !Number.isInteger(roundDuration) ||
@@ -66,13 +66,13 @@ class GameService extends EventEmitter<{
             throw new Error("Invalid round duration");
         }
 
-        const countries =
-            countryService.getRandomCountries(rounds);
+        const questions = questionGenerators[mode](rounds);
 
         const game: Game = {
             lobbyId: lobby.id,
             phase: "round",
-            countries,
+            mode,
+            questions,
             currentRoundIndex: -1,
             currentRound: null,
             nextRoundAt: null
@@ -102,16 +102,11 @@ class GameService extends EventEmitter<{
 
         game.currentRoundIndex++;
 
-        if (game.currentRoundIndex >= game.countries.length) {
+        if (game.currentRoundIndex >= game.questions.length) {
             this.finishGame(lobbyId);
             return;
         }
 
-        const country = game.countries[game.currentRoundIndex];
-        const options = countryService.getDistractors(country, 3)
-            .map(candidate => ({ id: randomUUID(), countryCode: candidate.code }));
-        const correctOptionId = randomUUID();
-        options.splice(randomInt(options.length + 1), 0, { id: correctOptionId, countryCode: country.code });
         const now = Date.now();
 
         game.phase = "round";
@@ -119,9 +114,7 @@ class GameService extends EventEmitter<{
 
         game.currentRound = {
             id: randomUUID(),
-            country,
-            options,
-            correctOptionId,
+            question: game.questions[game.currentRoundIndex],
             startedAt: now,
             endsAt: now + lobby.settings.roundDuration * 1000,
             answers: []
@@ -184,14 +177,14 @@ class GameService extends EventEmitter<{
         if (round.answers.some(
             answer => answer.playerId === playerId
         )) {
-            throw new Error("You already picked a flag for this round");
+            throw new Error("You already picked an answer for this round");
         }
 
-        if (typeof optionId !== "string" || !round.options.some(option => option.id === optionId)) {
-            throw new Error("Invalid flag choice");
+        if (typeof optionId !== "string" || !round.question.options.some(option => option.id === optionId)) {
+            throw new Error("Invalid choice");
         }
 
-        const correct = optionId === round.correctOptionId;
+        const correct = optionId === round.question.correctOptionId;
         const points = correct ? this.calculatePoints(round.startedAt, round.endsAt, now) : 0;
 
         player.score += points;
@@ -315,8 +308,9 @@ class GameService extends EventEmitter<{
 
         return {
             lobbyId: lobby.id,
+            mode: game.mode,
             phase: game.phase,
-            totalRounds: game.countries.length,
+            totalRounds: game.questions.length,
 
             players: lobby.players
                 .map(player => ({ ...player }))
@@ -328,9 +322,11 @@ class GameService extends EventEmitter<{
                     number: game.currentRoundIndex + 1,
                     startedAt: round.startedAt,
                     endsAt: round.endsAt,
-                    countryName: round.country.name,
-                    optionIds: round.options.map(option => option.id),
-                    correctOptionId: game.phase === "reveal" ? round.correctOptionId : null,
+                    prompt: { ...round.question.prompt },
+                    options: round.question.options.map(({ id, content }) => ({
+                        id, content: { ...content }
+                    })),
+                    correctOptionId: game.phase === "reveal" ? round.question.correctOptionId : null,
                     answeredPlayerIds: round.answers
                         .filter(answer => lobby.players.some(player => player.id === answer.playerId))
                         .map(answer => answer.playerId)
@@ -344,7 +340,7 @@ class GameService extends EventEmitter<{
     public getRoundFlagPath(
         lobbyId: string,
         roundId: string,
-        optionId: string
+        flagId: string
     ): string | undefined {
         const lobby = lobbyService.get(lobbyId);
         const game = lobby && this.games.get(lobby.id);
@@ -357,8 +353,8 @@ class GameService extends EventEmitter<{
             return undefined;
         }
 
-        const option = game.currentRound.options.find(option => option.id === optionId);
-        return option && flagService.getFlagPath(option.countryCode);
+        const code = game.currentRound.question.flags.get(flagId);
+        return code && flagService.getFlagPath(code);
     }
 
     private broadcast(lobbyId: string): void {

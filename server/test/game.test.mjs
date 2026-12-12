@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { basename } from "node:path";
 import { test } from "node:test";
 
+import { isGameMode, questionGenerators } from "../dist/modes/index.js";
 import { countryService } from "../dist/services/country.service.js";
 import { gameService } from "../dist/services/game.service.js";
 import { lobbyService } from "../dist/services/lobby.service.js";
@@ -22,26 +23,65 @@ function mockClock(t) {
 
 function inspectOptions(lobbyId, round) {
     assert.deepEqual(Object.keys(round).sort(), [
-        "answeredPlayerIds", "correctOptionId", "countryName", "endsAt",
-        "id", "number", "optionIds", "startedAt"
+        "answeredPlayerIds", "correctOptionId", "endsAt",
+        "id", "number", "options", "prompt", "startedAt"
     ]);
     assert.equal(round.correctOptionId, null);
-    assert.equal(round.optionIds.length, 4);
-    assert.equal(new Set(round.optionIds).size, 4);
-    const codes = round.optionIds.map(id => basename(
-        gameService.getRoundFlagPath(lobbyId, round.id, id),
+    assert.deepEqual(round.prompt, { kind: "text", text: round.prompt.text });
+    assert.equal(round.options.length, 4);
+    for (const { id, content } of round.options) {
+        assert.deepEqual(content, { kind: "flag", flagId: id });
+    }
+    assert.equal(new Set(round.options.map(option => option.id)).size, 4);
+    const codes = round.options.map(({ content }) => basename(
+        gameService.getRoundFlagPath(lobbyId, round.id, content.flagId),
         ".svg"
     ));
     assert.equal(new Set(codes).size, 4);
     const answerIndex = codes.findIndex(code =>
-        countryService.getAll().some(country => country.code === code && country.name === round.countryName)
+        countryService.getAll().some(country => country.code === code && country.name === round.prompt.text)
     );
     assert.notEqual(answerIndex, -1);
     return {
-        correct: round.optionIds[answerIndex],
-        wrong: round.optionIds[(answerIndex + 1) % 4]
+        correct: round.options[answerIndex].id,
+        wrong: round.options[(answerIndex + 1) % 4].id
     };
 }
+
+test("lobbies default to the registered flag mode and reject unknown mode keys", t => {
+    const { lobby, playerId } = createLobby(t);
+    assert.equal(lobby.settings.mode, "guess-flag");
+    assert.equal(isGameMode(lobby.settings.mode), true);
+    for (const value of ["unknown", "constructor", "__proto__", null, 42]) {
+        assert.equal(isGameMode(value), false);
+    }
+    assert.equal(gameService.start(lobby.id, playerId).mode, lobby.settings.mode);
+});
+
+test("a flag prompt and text choices use the same guess and reveal lifecycle", t => {
+    mockClock(t);
+    const { lobby, playerId } = createLobby(t);
+    lobby.settings.rounds = 1;
+    const prompt = { kind: "flag", flagId: "prompt-id" };
+    const options = ["France", "Japan", "Canada", "Italy"].map((text, index) => ({
+        id: String(index), content: { kind: "text", text }
+    }));
+    t.mock.method(questionGenerators, lobby.settings.mode, () => [{
+        prompt, options, correctOptionId: "1", flags: new Map([[prompt.flagId, "jp"]])
+    }]);
+
+    const round = gameService.start(lobby.id, playerId).currentRound;
+    assert.deepEqual(round.prompt, prompt);
+    assert.deepEqual(round.options, options);
+    assert.equal(round.correctOptionId, null);
+    assert.equal("flags" in round, false);
+    assert.equal(basename(gameService.getRoundFlagPath(lobby.id, round.id, prompt.flagId)), "jp.svg");
+    assert.throws(() => gameService.submitGuess(lobby.id, playerId, round.id, prompt.flagId), /Invalid choice/);
+    assert.deepEqual(gameService.submitGuess(lobby.id, playerId, round.id, "1"), {
+        correct: true, points: 1000
+    });
+    assert.equal(gameService.getPublicState(lobby.id).currentRound.correctOptionId, "1");
+});
 
 test("France's round excludes matching tricolors and duplicate distractors", t => {
     mockClock(t);
@@ -53,9 +93,9 @@ test("France's round excludes matching tricolors and duplicate distractors", t =
     t.mock.method(countryService, "getRandomCountries", amount => candidates.slice(0, amount));
 
     const round = gameService.start(host.lobby.id, host.playerId).currentRound;
-    assert.equal(round.countryName, "France");
-    const codes = round.optionIds.map(id => basename(
-        gameService.getRoundFlagPath(host.lobby.id, round.id, id),
+    assert.equal(round.prompt.text, "France");
+    const codes = round.options.map(({ content }) => basename(
+        gameService.getRoundFlagPath(host.lobby.id, round.id, content.flagId),
         ".svg"
     ));
     assert.deepEqual(codes.sort(), ["ca", "fr", "jp", "nl"]);
@@ -72,7 +112,7 @@ test("only the host starts and each player scores once before advancing", t => {
     const first = gameService.start(lobby.id, host.playerId).currentRound;
     const { correct, wrong } = inspectOptions(lobby.id, first);
     assert.throws(() => gameService.submitGuess(lobby.id, "unknown", first.id, correct), /Player not found/);
-    assert.throws(() => gameService.submitGuess(lobby.id, host.playerId, first.id, "unknown"), /Invalid flag choice/);
+    assert.throws(() => gameService.submitGuess(lobby.id, host.playerId, first.id, "unknown"), /Invalid choice/);
     clock.tick(15_000);
     assert.deepEqual(gameService.submitGuess(lobby.id, host.playerId, first.id, correct), {
         correct: true, points: 550
@@ -89,7 +129,7 @@ test("only the host starts and each player scores once before advancing", t => {
     clock.tick(2000);
 
     const second = gameService.getPublicState(lobby.id).currentRound;
-    assert.notEqual(second.countryName, first.countryName);
+    assert.notEqual(second.prompt.text, first.prompt.text);
     assert.deepEqual(second.answeredPlayerIds, []);
     assert.equal(gameService.getRoundFlagPath(lobby.id, first.id, correct), undefined);
     const secondChoices = inspectOptions(lobby.id, second);

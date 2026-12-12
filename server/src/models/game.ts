@@ -1,7 +1,8 @@
-import type { GamePhase } from "../../../shared/contracts.js";
-import type { Country } from "./country.js";
+import type { GameMode, GamePhase, PublicRound } from "../../../shared/contracts.js";
 
 export type {
+    GameMode,
+    QuestionContent,
     GamePhase,
     GuessResult,
     PublicGame,
@@ -14,11 +15,17 @@ export interface RoundAnswer {
     points: number;
 }
 
+export interface Question {
+    prompt: PublicRound["prompt"];
+    options: PublicRound["options"];
+    correctOptionId: string;
+    // Only opaque flag IDs are exposed to clients.
+    flags: Map<string, string>;
+}
+
 export interface GameRound {
     id: string;
-    country: Country;
-    options: { id: string; countryCode: string }[];
-    correctOptionId: string;
+    question: Question;
     startedAt: number;
     endsAt: number;
     answers: RoundAnswer[];
@@ -28,7 +35,8 @@ export interface Game {
     lobbyId: string;
     phase: GamePhase;
 
-    countries: Country[];
+    mode: GameMode;
+    questions: Question[];
     currentRoundIndex: number;
     currentRound: GameRound | null;
 

@@ -164,7 +164,7 @@ export function registerGameSockets(io: GameServer): void {
             try {
                 const { lobbyId, playerId } = requireMembership();
                 if (guessLimit.consume(playerId)) {
-                    throw new Error("Too many flag selections. Try again shortly.");
+                    throw new Error("Too many guesses. Try again shortly.");
                 }
                 if (
                     typeof roundId !== "string" ||

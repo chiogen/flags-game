@@ -7,7 +7,10 @@ export interface Player {
 
 export type LobbyStatus = "waiting" | "playing" | "finished";
 
+export type GameMode = "guess-flag";
+
 export interface LobbySettings {
+    mode: GameMode;
     maxPlayers: number;
     rounds: number;
     roundDuration: number;
@@ -34,18 +37,23 @@ export interface LeaveLobbyRequest {
 
 export type GamePhase = "round" | "reveal" | "finished";
 
+export type QuestionContent =
+    | { kind: "text"; text: string }
+    | { kind: "flag"; flagId: string };
+
 export interface PublicRound {
     id: string;
     number: number;
     startedAt: number;
     endsAt: number;
     answeredPlayerIds: string[];
-    countryName: string;
-    optionIds: string[];
+    prompt: QuestionContent;
+    options: { id: string; content: QuestionContent }[];
     correctOptionId: string | null;
 }
 
 export interface PublicGame {
+    mode: GameMode;
     lobbyId: string;
     phase: GamePhase;
     totalRounds: number;
