@@ -1,5 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 
+import { currentTheme, selectTheme, THEMES, type Theme } from "../../services/theme.service";
 import { gameMenuStyles } from "./game-menu.styles.js";
 import { createLobby, joinLobby } from "../../services/lobby.service";
 import { saveSession } from "../../services/session.service";
@@ -11,12 +12,14 @@ export class GameMenu extends LitElement {
     static styles = gameMenuStyles;
 
     static properties = {
+        theme: { state: true },
         playerName: { state: true },
         lobbyCode: { state: true },
         loading: { state: true },
         error: { state: true }
     };
 
+    declare private theme: Theme;
     declare private playerName: string;
     declare private lobbyCode: string;
     declare private loading: "create" | "join" | null;
@@ -25,6 +28,7 @@ export class GameMenu extends LitElement {
     constructor() {
         super();
 
+        this.theme = currentTheme;
         this.playerName = localStorage.getItem("playerName") ?? "";
         this.lobbyCode = "";
         this.loading = null;
@@ -227,6 +231,24 @@ export class GameMenu extends LitElement {
                         `
                         : nothing}
                 </section>
+
+                <fieldset class="themes">
+                    <legend>Theme · <strong>${this.theme.name}</strong></legend>
+                    ${THEMES.map(theme => html`
+                        <input
+                            type="radio"
+                            name="theme"
+                            aria-label=${theme.name}
+                            title=${theme.name}
+                            style="--swatch: ${theme.accent}"
+                            .checked=${this.theme === theme}
+                            @change=${() => {
+                                this.theme = theme;
+                                selectTheme(theme);
+                            }}
+                        />
+                    `)}
+                </fieldset>
 
                 <footer>
                     Multiplayer geography quiz · Play with friends

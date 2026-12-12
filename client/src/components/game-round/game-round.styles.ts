@@ -11,7 +11,7 @@ export const gameRoundStyles = css`
         box-sizing: border-box;
         min-height: 100dvh;
         padding: clamp(0.75rem, 4vw, 2rem);
-        background: radial-gradient(ellipse at top, #20334b, #0b111c 75%);
+        background: radial-gradient(ellipse at top, var(--glow), var(--background) 75%);
     }
 
     .layout {
@@ -31,9 +31,9 @@ export const gameRoundStyles = css`
     section, aside {
         min-width: 0;
         padding: clamp(1rem, 3vw, 1.5rem);
-        border: 1px solid #334155;
+        border: 1px solid var(--border);
         border-radius: 1.25rem;
-        background: #182334;
+        background: var(--surface);
     }
 
     h1, h2, p { margin: 0; }
@@ -49,8 +49,8 @@ export const gameRoundStyles = css`
 
     .round-header, li { justify-content: space-between; }
     .time, strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .time { color: #5eead4; font-weight: 700; }
-    progress { width: 100%; height: 0.65rem; margin-top: 0.65rem; accent-color: #5eead4; }
+    .time { color: var(--accent); font-weight: 700; }
+    progress { width: 100%; height: 0.65rem; margin-top: 0.65rem; accent-color: var(--accent); }
     .prompt {
         margin-top: 1.25rem;
         color: #e5edf8;
@@ -59,7 +59,7 @@ export const gameRoundStyles = css`
         overflow-wrap: anywhere;
     }
     .prompt flag-display { max-width: 20rem; margin-inline: auto; }
-    .reveal { color: #5eead4; }
+    .reveal { color: var(--accent); }
 
     .choices {
         display: grid;
@@ -74,32 +74,32 @@ export const gameRoundStyles = css`
         padding: 0.65rem 0.85rem;
         border: 1px solid #50647e;
         border-radius: 0.65rem;
-        background: #29394d;
+        background: var(--secondary);
         color: inherit;
         font: inherit;
         font-weight: 600;
         cursor: pointer;
     }
 
-    .choice { overflow-wrap: anywhere; min-width: 0; padding: 0.5rem; border-width: 2px; background: #0e1725; }
-    .primary { color: #123331; background: #5eead4; border-color: #5eead4; }
+    .choice { overflow-wrap: anywhere; min-width: 0; padding: 0.5rem; border-width: 2px; background: var(--field); }
+    .primary { color: var(--accent-dark); background: var(--accent); border-color: var(--accent); }
     .choice span { display: block; margin-top: 0.35rem; font-size: 0.875rem; }
     .choice[data-picked] { border-color: #94a3b8; }
-    .choice[data-correct] { border-color: #5eead4; color: #5eead4; }
+    .choice[data-correct] { border-color: var(--accent); color: var(--accent); }
 
     @media (hover: hover) and (pointer: fine) {
-        .choice:not(:disabled):hover { border-color: #5eead4; background: #29394d; }
+        .choice:not(:disabled):hover { border-color: var(--accent); background: var(--secondary); }
     }
 
-    button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     button:disabled { cursor: default; }
     button:not(.choice):disabled { opacity: 0.6; }
 
     ol { list-style: none; margin: 0.75rem 0 0; padding: 0; }
-    li { padding: 0.65rem 0; border-bottom: 1px solid #334155; }
+    li { padding: 0.65rem 0; border-bottom: 1px solid var(--border); }
     .player { min-width: 0; overflow-wrap: anywhere; }
     small { color: #b6c4d6; }
-    .correct { color: #5eead4; }
+    .correct { color: var(--accent); }
     .error { color: #fca5a5; }
     .actions { margin-top: 1rem; flex-wrap: wrap; }
 

@@ -1,4 +1,17 @@
 :root {
+  --background: #0b111c;
+  --glow: #20334b;
+  --midpoint: #101827;
+  --surface: #182334;
+  --border: #334155;
+  --field: #0e1725;
+  --secondary: #29394d;
+  --secondary-hover: #364961;
+  --accent: #5eead4;
+  --accent-hover: #99f6e4;
+  --accent-dark: #123331;
+  --text: #e5edf8;
+  --text-muted: #94a3b8;
   color-scheme: light dark;
   background-color: #ffffff;
 }
@@ -7,6 +20,19 @@
   :root {
     background-color: #16171d;
   }
+}
+
+:root[data-tinted] {
+  --background: color-mix(in srgb, var(--accent) 5%, #080a10);
+  --glow: color-mix(in srgb, var(--accent) 24%, #0c101b);
+  --midpoint: color-mix(in srgb, var(--accent) 9%, #090b12);
+  --surface: color-mix(in srgb, var(--accent) 12%, #0d101a);
+  --border: color-mix(in srgb, var(--accent) 30%, #10131d);
+  --field: color-mix(in srgb, var(--accent) 6%, #090c14);
+  --secondary: color-mix(in srgb, var(--accent) 20%, #151a25);
+  --secondary-hover: color-mix(in srgb, var(--secondary) 88%, white);
+  --accent-hover: color-mix(in srgb, var(--accent) 70%, white);
+  --accent-dark: color-mix(in srgb, var(--accent) 18%, black);
 }
 
 body {

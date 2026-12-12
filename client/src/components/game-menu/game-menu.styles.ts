@@ -4,13 +4,6 @@ export const gameMenuStyles = css`
     :host {
         display: block;
 
-        --background: #0b111c;
-        --surface: #182334;
-        --border: #334155;
-        --accent: #5eead4;
-        --text: #e5edf8;
-        --text-muted: #94a3b8;
-
         font-family: system-ui, sans-serif;
         color: var(--text);
     }
@@ -29,8 +22,8 @@ export const gameMenuStyles = css`
 
         background: radial-gradient(
             ellipse at 50% 0%,
-            #20334b 0%,
-            #101827 54%,
+            var(--glow) 0%,
+            var(--midpoint) 54%,
             var(--background) 100%
         );
     }
@@ -108,12 +101,12 @@ export const gameMenuStyles = css`
         color: var(--text-muted);
     }
 
-    input {
+    .field input {
         width: 100%;
         min-height: 46px;
         padding: 12px 14px;
 
-        background: #0e1725;
+        background: var(--field);
         border: 1px solid #405068;
         border-radius: 10px;
 
@@ -130,9 +123,9 @@ export const gameMenuStyles = css`
         color: #64748b;
     }
 
-    input:focus {
+    .field input:focus {
         border-color: var(--accent);
-        box-shadow: 0 0 0 3px rgb(94 234 212 / 10%);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
     }
 
     input:disabled {
@@ -186,21 +179,21 @@ export const gameMenuStyles = css`
 
     .primary {
         background: var(--accent);
-        color: #123331;
+        color: var(--accent-dark);
     }
 
     .primary:not(:disabled):hover {
-        background: #99f6e4;
+        background: var(--accent-hover);
     }
 
     .secondary {
-        background: #29394d;
+        background: var(--secondary);
         border-color: #40526a;
         color: var(--text);
     }
 
     .secondary:not(:disabled):hover {
-        background: #364961;
+        background: var(--secondary-hover);
     }
 
     .hint {
@@ -241,6 +234,45 @@ export const gameMenuStyles = css`
         color: #fca5a5;
         font-size: 13px;
         text-align: center;
+    }
+
+    .themes {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        margin: 24px 0 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+
+    .themes legend {
+        margin: 0 auto 6px;
+        font-size: 13px;
+        color: var(--text-muted);
+    }
+
+    .themes strong { color: var(--accent); }
+
+    .themes input {
+        appearance: none;
+        width: 30px;
+        min-height: 30px;
+        margin: 0;
+        padding: 0;
+        border: 4px solid transparent;
+        border-radius: 50%;
+        background: var(--swatch) content-box;
+        cursor: pointer;
+        box-shadow: none;
+    }
+
+    .themes input:checked { box-shadow: inset 0 0 0 3px var(--background), 0 0 0 2px var(--swatch); }
+    .themes input:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+    @media (forced-colors: active) {
+        .themes input { appearance: auto; }
     }
 
     footer {

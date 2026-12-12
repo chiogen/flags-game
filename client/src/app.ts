@@ -27,7 +27,7 @@ export class GameApp extends LitElement {
             padding: 1rem;
             text-align: center;
             color: #e5edf8;
-            background: #182334;
+            background: var(--surface);
             font-family: system-ui, sans-serif;
         }
     `;
