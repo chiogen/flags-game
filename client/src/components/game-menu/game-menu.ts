@@ -172,6 +172,7 @@ export class GameMenu extends LitElement {
 
                     <button
                         class="button primary"
+                        aria-describedby="lobby-create-hint"
                         ?disabled=${!this.canCreate}
                         @click=${this.handleCreate}
                     >
@@ -179,6 +180,10 @@ export class GameMenu extends LitElement {
                             ? "Creating lobby..."
                             : "＋ Create a lobby"}
                     </button>
+
+                    <p id="lobby-create-hint" class="hint">
+                        Creating a lobby may take longer after a period of inactivity while the server wakes up.
+                    </p>
 
                     <div class="separator">
                         <span>OR JOIN YOUR FRIENDS</span>

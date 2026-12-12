@@ -203,6 +203,13 @@ export const gameMenuStyles = css`
         background: #364961;
     }
 
+    .hint {
+        margin: 8px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+        text-align: center;
+    }
+
     .separator {
         display: flex;
         align-items: center;
