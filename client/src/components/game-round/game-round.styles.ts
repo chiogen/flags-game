@@ -86,7 +86,11 @@ export const gameRoundStyles = css`
     .choice span { display: block; margin-top: 0.35rem; font-size: 0.875rem; }
     .choice[data-picked] { border-color: #94a3b8; }
     .choice[data-correct] { border-color: #5eead4; color: #5eead4; }
-    .choice:not(:disabled):hover { border-color: #5eead4; background: #29394d; }
+
+    @media (hover: hover) and (pointer: fine) {
+        .choice:not(:disabled):hover { border-color: #5eead4; background: #29394d; }
+    }
+
     button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
     button:disabled { cursor: default; }
     button:not(.choice):disabled { opacity: 0.6; }
