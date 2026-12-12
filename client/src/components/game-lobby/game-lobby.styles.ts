@@ -64,6 +64,17 @@ export const gameLobbyStyles = css`
         cursor: pointer;
     }
 
+    .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .modes button { padding: 0.65rem 0.4rem; overflow-wrap: anywhere; }
+    .modes button[aria-pressed="true"] {
+        color: #5eead4;
+        background: #123331;
+        border-color: #5eead4;
+        box-shadow: inset 0 0 0 1px #5eead4;
+    }
+    .mode-summary { font-size: 0.9rem; margin: 0.6rem 0 0; }
+    .mode-summary strong { display: block; color: #5eead4; margin-bottom: 0.25rem; }
+
     button.primary { color: #123331; background: #5eead4; border-color: #5eead4; }
     button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
     button:disabled { opacity: 0.55; cursor: default; }

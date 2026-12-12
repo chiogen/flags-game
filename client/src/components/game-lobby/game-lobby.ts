@@ -1,6 +1,20 @@
 import { LitElement, html, nothing } from "lit";
+import type { GameMode } from "../../models/game";
 import type { Lobby } from "../../models/lobby";
 import { gameLobbyStyles } from "./game-lobby.styles";
+
+export type LobbyAction = "start" | "leave" | "mode" | null;
+
+const MODES: Record<GameMode, { title: string; description: string }> = {
+    "guess-flag": {
+        title: "Guess the flag",
+        description: "Pick the flag that matches the country name."
+    },
+    "guess-country": {
+        title: "Guess the country",
+        description: "Pick the country name that matches the flag."
+    }
+};
 
 export type LobbyConnection = "connecting" | "subscribing" | "ready" | "retry";
 
@@ -23,7 +37,7 @@ export class GameLobby extends LitElement {
     declare playerId: string;
     declare heading: string;
     declare connection: LobbyConnection;
-    declare action: "start" | "leave" | null;
+    declare action: LobbyAction;
     declare error: string | null;
     declare private copyMessage: string;
 
@@ -52,6 +66,35 @@ export class GameLobby extends LitElement {
         this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
     }
 
+    private renderMode(selected: GameMode, isHost: boolean) {
+        const mode = MODES[selected];
+        return html`
+            <h2 id="mode-heading">Game mode</h2>
+            ${isHost ? html`
+                <div class="modes" role="group" aria-labelledby="mode-heading">
+                    ${(Object.keys(MODES) as GameMode[]).map(id => html`
+                        <button
+                            type="button"
+                            aria-pressed=${selected === id}
+                            ?disabled=${this.connection !== "ready" || this.action !== null}
+                            @click=${() => {
+                                if (id !== selected) {
+                                    this.dispatchEvent(new CustomEvent<GameMode>("lobby-mode-change", {
+                                        detail: id, bubbles: true, composed: true
+                                    }));
+                                }
+                            }}
+                        >${MODES[id].title}</button>
+                    `)}
+                </div>
+            ` : nothing}
+            <p class="mode-summary" role="status">
+                ${!isHost ? html`<strong>${mode.title}</strong>` : nothing}
+                ${this.action === "mode" ? "Updating game mode…" : mode.description}
+            </p>
+        `;
+    }
+
     protected render() {
         const lobby = this.lobby;
         const isHost = lobby?.hostId === this.playerId;
@@ -71,6 +114,7 @@ export class GameLobby extends LitElement {
                     <div role="status">${this.copyMessage}</div>
 
                     ${lobby ? html`
+                        ${waiting ? this.renderMode(lobby.settings.mode, isHost) : nothing}
                         <h2>Players (${lobby.players.length}/${lobby.settings.maxPlayers})</h2>
                         <ul>
                             ${lobby.players.map(player => html`

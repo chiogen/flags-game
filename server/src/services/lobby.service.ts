@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import type { Lobby, LobbyJoinResponse, LobbyStatus, Player } from "../models/lobby.js";
 
 import type { GameMode } from "../models/game.js";
-import { DEFAULT_MODE } from "../modes/index.js";
+import { DEFAULT_MODE, isGameMode } from "../modes/index.js";
 
 const WAITING_LOBBY_TIMEOUT = 60 * 60 * 1000;
 const FINISHED_LOBBY_TIMEOUT = 30 * 60 * 1000;
@@ -26,7 +26,7 @@ interface LobbyEntry {
 }
 
 class LobbyService extends EventEmitter<{
-    updated: [lobby: Lobby, reason: "join" | "leave" | "status"];
+    updated: [lobby: Lobby, reason: "join" | "leave" | "status" | "mode"];
     playerLeft: [lobbyId: string, playerId: string];
     deleted: [lobbyId: string];
 }> {
@@ -97,6 +97,29 @@ class LobbyService extends EventEmitter<{
 
     public getSessionPlayerId(id: string, sessionToken: string): string | undefined {
         return this.lobbies.get(id.toUpperCase())?.playerIdsByToken.get(sessionToken);
+    }
+
+    public setMode(id: string, playerId: string, mode: unknown): void {
+        const entry = this.lobbies.get(id.toUpperCase());
+        if (!entry) {
+            throw new Error("Lobby not found");
+        }
+
+        const { lobby } = entry;
+        if (lobby.hostId !== playerId) {
+            throw new Error("Only the host can change the game mode");
+        }
+        if (lobby.status !== "waiting") {
+            throw new Error("Game mode can only be changed in the waiting room");
+        }
+        if (!isGameMode(mode)) {
+            throw new Error("Unsupported game mode");
+        }
+        if (lobby.settings.mode === mode) return;
+
+        lobby.settings.mode = mode;
+        entry.expiresAt = Date.now() + WAITING_LOBBY_TIMEOUT;
+        this.emit("updated", lobby, "mode");
     }
 
     public setStatus(lobby: Lobby, status: LobbyStatus): void {

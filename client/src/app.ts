@@ -4,16 +4,16 @@ import "./components/game-menu/game-menu";
 import "./components/game-lobby/game-lobby";
 import "./components/game-round/game-round";
 
-import type { PublicGame } from "./models/game";
+import type { GameMode, PublicGame } from "./models/game";
 import type { GuessFeedback, GuessIntent } from "./components/game-round/game-round";
 import type { Lobby } from "./models/lobby";
 import { ApiError } from "./services/api.service";
-import { LobbySessionEndedError, startGame, submitGuess, subscribeToLobby } from "./services/game.service";
+import { LobbySessionEndedError, setLobbyMode, startGame, submitGuess, subscribeToLobby } from "./services/game.service";
 import { leaveLobby } from "./services/lobby.service";
 import { clearSession, getSession, type PlayerSession } from "./services/session.service";
 import { connectSocket, disconnectSocket, socket } from "./services/socket.service";
 
-import type { LobbyConnection } from "./components/game-lobby/game-lobby";
+import type { LobbyAction, LobbyConnection } from "./components/game-lobby/game-lobby";
 
 export class GameApp extends LitElement {
     static styles = css`
@@ -47,7 +47,7 @@ export class GameApp extends LitElement {
     declare private lobby: Lobby | null;
     declare private game: PublicGame | null;
     declare private connection: LobbyConnection;
-    declare private action: "start" | "leave" | null;
+    declare private action: LobbyAction;
     declare private error: string | null;
     declare private pendingGuess: string | null;
     declare private guessFeedback: GuessFeedback | null;
@@ -186,21 +186,29 @@ export class GameApp extends LitElement {
         this.connectToLobby();
     }
 
-    private async onStart(): Promise<void> {
+    private onStart(): Promise<void> {
+        return this.runHostAction("start", startGame);
+    }
+
+    private onModeChange(event: CustomEvent<GameMode>): Promise<void> {
+        return this.runHostAction("mode", () => setLobbyMode(event.detail));
+    }
+
+    private async runHostAction(action: "start" | "mode", run: () => Promise<unknown>): Promise<void> {
         const session = this.session;
         const status = this.lobby?.status;
         if (!session || this.action || this.connection !== "ready" || !socket.connected ||
-            (status !== "waiting" && status !== "finished") || this.lobby?.hostId !== session.playerId) {
+            (status !== "waiting" && !(action === "start" && status === "finished")) || this.lobby?.hostId !== session.playerId) {
             return;
         }
 
-        this.action = "start";
+        this.action = action;
         this.error = null;
         try {
-            await startGame();
+            await run();
         } catch (error) {
             if (this.session === session && this.lobby?.status === status) {
-                this.error = error instanceof Error ? error.message : "Could not start the game.";
+                this.error = error instanceof Error ? error.message : "Could not complete the lobby action.";
             }
         } finally {
             if (this.session === session) {
@@ -322,6 +330,7 @@ export class GameApp extends LitElement {
                 .heading=${heading}
                 .connection=${this.connection}
                 .action=${this.action}
+                @lobby-mode-change=${this.onModeChange}
                 .error=${this.error}
                 @lobby-start=${this.onStart}
                 @lobby-leave=${this.onLeave}

@@ -25,6 +25,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function registerGameSockets(io: GameServer): void {
+    const modeLimit = new RateLimit(12, 10_000);
     const guessLimit = new RateLimit(12, 10_000);
     lobbyService.on("updated", lobby => {
         io.to(lobby.id).emit("lobby:updated", lobby);
@@ -128,6 +129,21 @@ export function registerGameSockets(io: GameServer): void {
                 });
             } finally {
                 subscribing = false;
+            }
+        });
+
+        socket.on("lobby:set-mode", (mode, ack) => {
+            if (typeof ack !== "function") return;
+
+            try {
+                const { lobbyId, playerId } = requireMembership();
+                if (modeLimit.consume(playerId)) {
+                    throw new Error("Too many mode changes. Try again shortly.");
+                }
+                lobbyService.setMode(lobbyId, playerId, mode);
+                ack({ success: true, data: null });
+            } catch (error) {
+                ack({ success: false, error: getErrorMessage(error) });
             }
         });
 

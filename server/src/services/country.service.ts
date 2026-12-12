@@ -39,8 +39,11 @@ class CountryService {
         return [...this.countries];
     }
 
-    public getRandomCountries(amount: number): Country[] {
-        const pool = [...this.countries];
+    public getRandomCountries(amount: number, distinctFlags = false): Country[] {
+        // A flag prompt should only appear once, even when territories share a design.
+        const pool = distinctFlags
+            ? this.countries.filter(country => !FLAG_DESIGN_BY_CODE.has(country.code))
+            : [...this.countries];
 
         if (
             !Number.isInteger(amount) ||

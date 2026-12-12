@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { basename } from "node:path";
 import { test } from "node:test";
 
-import { isGameMode, questionGenerators } from "../dist/modes/index.js";
+import { isGameMode } from "../dist/modes/index.js";
 import { countryService } from "../dist/services/country.service.js";
 import { gameService } from "../dist/services/game.service.js";
 import { lobbyService } from "../dist/services/lobby.service.js";
@@ -58,29 +58,51 @@ test("lobbies default to the registered flag mode and reject unknown mode keys",
     assert.equal(gameService.start(lobby.id, playerId).mode, lobby.settings.mode);
 });
 
-test("a flag prompt and text choices use the same guess and reveal lifecycle", t => {
-    mockClock(t);
+test("only the current host can select a registered mode while waiting", t => {
+    const { lobby, playerId, sessionToken } = createLobby(t);
+    const guest = lobbyService.join(lobby.id, "Guest");
+    const select = (player, mode) => lobbyService.setMode(lobby.id, player, mode);
+    assert.throws(() => select(guest.playerId, "guess-country"), /Only the host/);
+    assert.throws(() => select(playerId, "constructor"), /Unsupported/);
+    assert.equal(lobby.settings.mode, "guess-flag");
+
+    select(playerId, "guess-country");
+    lobbyService.leave(lobby.id, sessionToken);
+    assert.equal(lobby.settings.mode, "guess-country");
+    assert.throws(() => select(playerId, "guess-flag"), /Only the host/);
+    select(guest.playerId, "guess-flag");
+    assert.equal(lobby.settings.mode, "guess-flag");
+});
+
+test("country mode uses a private flag prompt, four names and a locked mode", t => {
+    const clock = mockClock(t);
     const { lobby, playerId } = createLobby(t);
     lobby.settings.rounds = 1;
-    const prompt = { kind: "flag", flagId: "prompt-id" };
-    const options = ["France", "Japan", "Canada", "Italy"].map((text, index) => ({
-        id: String(index), content: { kind: "text", text }
-    }));
-    t.mock.method(questionGenerators, lobby.settings.mode, () => [{
-        prompt, options, correctOptionId: "1", flags: new Map([[prompt.flagId, "jp"]])
-    }]);
+    lobbyService.setMode(lobby.id, playerId, "guess-country");
+    const game = gameService.start(lobby.id, playerId);
+    assert.equal(game.mode, "guess-country");
+    const change = () => lobbyService.setMode(lobby.id, playerId, "guess-flag");
+    assert.throws(change, /waiting room/);
 
-    const round = gameService.start(lobby.id, playerId).currentRound;
-    assert.deepEqual(round.prompt, prompt);
-    assert.deepEqual(round.options, options);
+    const round = game.currentRound;
+    const { flagId } = round.prompt;
+    assert.deepEqual(round.prompt, { kind: "flag", flagId });
     assert.equal(round.correctOptionId, null);
     assert.equal("flags" in round, false);
-    assert.equal(basename(gameService.getRoundFlagPath(lobby.id, round.id, prompt.flagId)), "jp.svg");
-    assert.throws(() => gameService.submitGuess(lobby.id, playerId, round.id, prompt.flagId), /Invalid choice/);
-    assert.deepEqual(gameService.submitGuess(lobby.id, playerId, round.id, "1"), {
+    assert.equal(round.options.length, 4);
+    assert.equal(new Set(round.options.map(option => option.content.text)).size, 4);
+    assert.ok(round.options.every(option => option.content.kind === "text"));
+    const code = basename(gameService.getRoundFlagPath(lobby.id, round.id, flagId), ".svg");
+    const country = countryService.getAll().find(country => country.code === code);
+    const correct = round.options.find(option => option.content.text === country.name);
+    assert.throws(() => gameService.submitGuess(lobby.id, playerId, round.id, flagId), /Invalid choice/);
+    assert.deepEqual(gameService.submitGuess(lobby.id, playerId, round.id, correct.id), {
         correct: true, points: 1000
     });
-    assert.equal(gameService.getPublicState(lobby.id).currentRound.correctOptionId, "1");
+    assert.equal(gameService.getPublicState(lobby.id).currentRound.correctOptionId, correct.id);
+    clock.tick(2000);
+    assert.throws(change, /waiting room/);
+    assert.equal(gameService.start(lobby.id, playerId).mode, "guess-country");
 });
 
 test("France's round excludes matching tricolors and duplicate distractors", t => {

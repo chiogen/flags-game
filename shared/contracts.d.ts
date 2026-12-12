@@ -7,7 +7,7 @@ export interface Player {
 
 export type LobbyStatus = "waiting" | "playing" | "finished";
 
-export type GameMode = "guess-flag";
+export type GameMode = "guess-flag" | "guess-country";
 
 export interface LobbySettings {
     mode: GameMode;
@@ -82,6 +82,11 @@ export interface ClientToServerEvents {
         lobbyId: string,
         sessionToken: string,
         ack: Acknowledge<Lobby>
+    ) => void;
+
+    "lobby:set-mode": (
+        mode: GameMode,
+        ack: Acknowledge<null>
     ) => void;
 
     "game:start": (

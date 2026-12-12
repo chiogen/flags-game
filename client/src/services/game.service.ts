@@ -3,6 +3,7 @@ import { socket } from "./socket.service";
 import type { Lobby } from "../models/lobby";
 
 import type {
+    GameMode,
     PublicGame,
     GuessResult
 } from "../models/game";
@@ -43,6 +44,11 @@ export async function subscribeToLobby(
         );
 
     return unwrapResponse(response);
+}
+
+export async function setLobbyMode(mode: GameMode): Promise<void> {
+    const response = await socket.timeout(5000).emitWithAck("lobby:set-mode", mode);
+    unwrapResponse(response);
 }
 
 export async function startGame(): Promise<PublicGame> {
