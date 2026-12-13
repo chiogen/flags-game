@@ -139,6 +139,18 @@ export class GameMenu extends LitElement {
     }
 
     protected render() {
+        if (this.loading === "create") {
+            return html`
+                <main class="menu">
+                    <div class="creating" role="status">
+                        <div class="spinner" aria-hidden="true"></div>
+                        <strong>Creating your lobby…</strong>
+                        <p>This may take a moment while the server wakes up.</p>
+                    </div>
+                </main>
+            `;
+        }
+
         return html`
             <main class="menu">
                 <header class="hero">
@@ -180,9 +192,7 @@ export class GameMenu extends LitElement {
                         ?disabled=${!this.canCreate}
                         @click=${this.handleCreate}
                     >
-                        ${this.loading === "create"
-                            ? "Creating lobby..."
-                            : "＋ Create a lobby"}
+                        ＋ Create a lobby
                     </button>
 
                     <p id="lobby-create-hint" class="hint">

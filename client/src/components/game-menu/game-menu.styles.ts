@@ -28,6 +28,30 @@ export const gameMenuStyles = css`
         );
     }
 
+    .creating {
+        text-align: center;
+        font-size: 24px;
+    }
+
+    .spinner {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 20px;
+        border: 4px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .spinner {
+            animation: spin 900ms linear infinite;
+        }
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
     .hero {
         text-align: center;
         margin-bottom: 32px;
@@ -70,7 +94,8 @@ export const gameMenuStyles = css`
         color: var(--accent);
     }
 
-    .hero p {
+    .hero p,
+    .creating p {
         margin: 12px 0 0;
         font-size: 16px;
         color: var(--text-muted);
